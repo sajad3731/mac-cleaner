@@ -1,0 +1,7 @@
+// Uncommitted local signing overrides.
+// Copy this file to Config/Signing.xcconfig and fill in your Apple Developer details.
+// Without Signing.xcconfig, builds default to ad-hoc signing (CODE_SIGN_IDENTITY = -).
+
+// CODE_SIGN_STYLE = Automatic
+// DEVELOPMENT_TEAM = YOURTEAMID
+// CODE_SIGN_IDENTITY = Apple Development

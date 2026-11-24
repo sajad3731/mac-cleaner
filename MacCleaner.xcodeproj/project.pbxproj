@@ -1,0 +1,461 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA0000010000000000000001 /* MacCleanerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000001 /* MacCleanerApp.swift */; };
+		AA0000010000000000000002 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000002 /* AppState.swift */; };
+		AA0000010000000000000003 /* MainSplitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000003 /* MainSplitView.swift */; };
+		AA0000010000000000000004 /* CleanupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000004 /* CleanupView.swift */; };
+		AA0000010000000000000005 /* UninstallerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000005 /* UninstallerView.swift */; };
+		AA0000010000000000000006 /* MenuBarPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000006 /* MenuBarPanelView.swift */; };
+		AA0000010000000000000007 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000007 /* SettingsView.swift */; };
+		AA0000010000000000000008 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000008 /* Localizable.xcstrings */; };
+		AA0000010000000000000009 /* MacCleanerCore in Frameworks */ = {isa = PBXBuildFile; productRef = EE0000010000000000000001 /* MacCleanerCore */; };
+		AA0000010000000000000010 /* MacCleanerShared in Frameworks */ = {isa = PBXBuildFile; productRef = EE0000010000000000000002 /* MacCleanerShared */; };
+		AA0000010000000000000011 /* MacCleanerHelper in Embed Helper */ = {isa = PBXBuildFile; fileRef = CC0000010000000000000002 /* MacCleanerHelper */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		AA0000010000000000000012 /* com.sajad.MacCleaner.Helper.plist in Embed LaunchDaemons */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000004 /* com.sajad.MacCleaner.Helper.plist */; };
+		AA0000020000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000001 /* main.swift */; };
+		AA0000020000000000000002 /* MacCleanerShared in Frameworks */ = {isa = PBXBuildFile; productRef = EE0000010000000000000003 /* MacCleanerShared */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DD0000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FF0000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = TT0000010000000000000002 /* MacCleanerHelper */;
+			remoteInfo = MacCleanerHelper;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CF0000010000000000000001 /* Embed Helper */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				AA0000010000000000000011 /* MacCleanerHelper in Embed Helper */,
+			);
+			name = "Embed Helper";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CF0000010000000000000002 /* Embed LaunchDaemons */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Library/LaunchDaemons;
+			dstSubfolderSpec = 1;
+			files = (
+				AA0000010000000000000012 /* com.sajad.MacCleaner.Helper.plist in Embed LaunchDaemons */,
+			);
+			name = "Embed LaunchDaemons";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		BB0000010000000000000001 /* MacCleanerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCleanerApp.swift; sourceTree = "<group>"; };
+		BB0000010000000000000002 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		BB0000010000000000000003 /* MainSplitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainSplitView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000004 /* CleanupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanupView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000005 /* UninstallerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UninstallerView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000006 /* MenuBarPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPanelView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000007 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000008 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		BB0000010000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BB0000010000000000000010 /* MacCleaner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MacCleaner.entitlements; sourceTree = "<group>"; };
+		BB0000020000000000000001 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		BB0000020000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BB0000020000000000000003 /* MacCleanerHelper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MacCleanerHelper.entitlements; sourceTree = "<group>"; };
+		BB0000020000000000000004 /* com.sajad.MacCleaner.Helper.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = com.sajad.MacCleaner.Helper.plist; sourceTree = "<group>"; };
+		BB0000030000000000000001 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		BB0000030000000000000002 /* Signing.example.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.example.xcconfig; sourceTree = "<group>"; };
+		CC0000010000000000000001 /* Mac Cleaner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Mac Cleaner.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC0000010000000000000002 /* MacCleanerHelper */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = MacCleanerHelper; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FB0000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000010000000000000009 /* MacCleanerCore in Frameworks */,
+				AA0000010000000000000010 /* MacCleanerShared in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FB0000020000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000020000000000000002 /* MacCleanerShared in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		GG0000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				GG0000010000000000000001 /* Config */,
+				GG0000020000000000000001 /* MacCleaner */,
+				GG0000030000000000000001 /* MacCleanerHelper */,
+				GG0000040000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		GG0000010000000000000001 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000030000000000000001 /* Base.xcconfig */,
+				BB0000030000000000000002 /* Signing.example.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		GG0000020000000000000001 /* MacCleaner */ = {
+			isa = PBXGroup;
+			children = (
+				GG0000020000000000000002 /* App */,
+				GG0000020000000000000003 /* Views */,
+				GG0000020000000000000008 /* Resources */,
+			);
+			path = MacCleaner;
+			sourceTree = "<group>";
+		};
+		GG0000020000000000000002 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000001 /* MacCleanerApp.swift */,
+				BB0000010000000000000002 /* AppState.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		GG0000020000000000000003 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000003 /* MainSplitView.swift */,
+				GG0000020000000000000004 /* Cleanup */,
+				GG0000020000000000000005 /* Uninstaller */,
+				GG0000020000000000000006 /* MenuBar */,
+				GG0000020000000000000007 /* Settings */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		GG0000020000000000000004 /* Cleanup */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000004 /* CleanupView.swift */,
+			);
+			path = Cleanup;
+			sourceTree = "<group>";
+		};
+		GG0000020000000000000005 /* Uninstaller */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000005 /* UninstallerView.swift */,
+			);
+			path = Uninstaller;
+			sourceTree = "<group>";
+		};
+		GG0000020000000000000006 /* MenuBar */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000006 /* MenuBarPanelView.swift */,
+			);
+			path = MenuBar;
+			sourceTree = "<group>";
+		};
+		GG0000020000000000000007 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000007 /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		GG0000020000000000000008 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000008 /* Localizable.xcstrings */,
+				BB0000010000000000000009 /* Info.plist */,
+				BB0000010000000000000010 /* MacCleaner.entitlements */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		GG0000030000000000000001 /* MacCleanerHelper */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000020000000000000001 /* main.swift */,
+				BB0000020000000000000002 /* Info.plist */,
+				BB0000020000000000000003 /* MacCleanerHelper.entitlements */,
+				BB0000020000000000000004 /* com.sajad.MacCleaner.Helper.plist */,
+			);
+			path = MacCleanerHelper;
+			sourceTree = "<group>";
+		};
+		GG0000040000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				CC0000010000000000000001 /* Mac Cleaner.app */,
+				CC0000010000000000000002 /* MacCleanerHelper */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		TT0000010000000000000001 /* MacCleaner */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BL0000010000000000000002 /* Build configuration list for PBXNativeTarget "MacCleaner" */;
+			buildPhases = (
+				SB0000010000000000000001 /* Sources */,
+				FB0000010000000000000001 /* Frameworks */,
+				RB0000010000000000000001 /* Resources */,
+				CF0000010000000000000001 /* Embed Helper */,
+				CF0000010000000000000002 /* Embed LaunchDaemons */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				TD0000010000000000000001 /* PBXTargetDependency */,
+			);
+			name = MacCleaner;
+			packageProductDependencies = (
+				EE0000010000000000000001 /* MacCleanerCore */,
+				EE0000010000000000000002 /* MacCleanerShared */,
+			);
+			productName = MacCleaner;
+			productReference = CC0000010000000000000001 /* Mac Cleaner.app */;
+			productType = "com.apple.product-type.application";
+		};
+		TT0000010000000000000002 /* MacCleanerHelper */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BL0000010000000000000003 /* Build configuration list for PBXNativeTarget "MacCleanerHelper" */;
+			buildPhases = (
+				SB0000020000000000000001 /* Sources */,
+				FB0000020000000000000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MacCleanerHelper;
+			packageProductDependencies = (
+				EE0000010000000000000003 /* MacCleanerShared */,
+			);
+			productName = MacCleanerHelper;
+			productReference = CC0000010000000000000002 /* MacCleanerHelper */;
+			productType = "com.apple.product-type.tool";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		FF0000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+			};
+			buildConfigurationList = BL0000010000000000000001 /* Build configuration list for PBXProject "MacCleaner" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = GG0000000000000000000001;
+			packageReferences = (
+				PR0000010000000000000001 /* XCLocalSwiftPackageReference "Packages/MacCleanerCore" */,
+			);
+			productRefGroup = GG0000040000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				TT0000010000000000000001 /* MacCleaner */,
+				TT0000010000000000000002 /* MacCleanerHelper */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		RB0000010000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000010000000000000008 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		SB0000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000010000000000000001 /* MacCleanerApp.swift in Sources */,
+				AA0000010000000000000002 /* AppState.swift in Sources */,
+				AA0000010000000000000003 /* MainSplitView.swift in Sources */,
+				AA0000010000000000000004 /* CleanupView.swift in Sources */,
+				AA0000010000000000000005 /* UninstallerView.swift in Sources */,
+				AA0000010000000000000006 /* MenuBarPanelView.swift in Sources */,
+				AA0000010000000000000007 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		SB0000020000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000020000000000000001 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		TD0000010000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = TT0000010000000000000002 /* MacCleanerHelper */;
+			targetProxy = DD0000010000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		BC0000010000000000000001 /* Debug */ = {
+			isa = PBXBuildConfiguration;
+			baseConfigurationReference = BB0000030000000000000001 /* Base.xcconfig */;
+			buildSettings = {
+				COPY_PHASE_STRIP = NO;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		BC0000010000000000000002 /* Release */ = {
+			isa = PBXBuildConfiguration;
+			baseConfigurationReference = BB0000030000000000000001 /* Base.xcconfig */;
+			buildSettings = {
+				COPY_PHASE_STRIP = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		BC0000020000000000000001 /* Debug */ = {
+			isa = PBXBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MacCleaner/Resources/MacCleaner.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = MacCleaner/Resources/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sajad.MacCleaner;
+				PRODUCT_NAME = "Mac Cleaner";
+			};
+			name = Debug;
+		};
+		BC0000020000000000000002 /* Release */ = {
+			isa = PBXBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MacCleaner/Resources/MacCleaner.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = MacCleaner/Resources/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sajad.MacCleaner;
+				PRODUCT_NAME = "Mac Cleaner";
+			};
+			name = Release;
+		};
+		BC0000030000000000000001 /* Debug */ = {
+			isa = PBXBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MacCleanerHelper/MacCleanerHelper.entitlements;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				INFOPLIST_FILE = MacCleanerHelper/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sajad.MacCleaner.Helper;
+				PRODUCT_NAME = MacCleanerHelper;
+			};
+			name = Debug;
+		};
+		BC0000030000000000000002 /* Release */ = {
+			isa = PBXBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MacCleanerHelper/MacCleanerHelper.entitlements;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				INFOPLIST_FILE = MacCleanerHelper/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sajad.MacCleaner.Helper;
+				PRODUCT_NAME = MacCleanerHelper;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		BL0000010000000000000001 /* Build configuration list for PBXProject "MacCleaner" */ = {
+			isa = PBXConfigurationList;
+			buildConfigurations = (
+				BC0000010000000000000001 /* Debug */,
+				BC0000010000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BL0000010000000000000002 /* Build configuration list for PBXNativeTarget "MacCleaner" */ = {
+			isa = PBXConfigurationList;
+			buildConfigurations = (
+				BC0000020000000000000001 /* Debug */,
+				BC0000020000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BL0000010000000000000003 /* Build configuration list for PBXNativeTarget "MacCleanerHelper" */ = {
+			isa = PBXConfigurationList;
+			buildConfigurations = (
+				BC0000030000000000000001 /* Debug */,
+				BC0000030000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		PR0000010000000000000001 /* XCLocalSwiftPackageReference "Packages/MacCleanerCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/MacCleanerCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		EE0000010000000000000001 /* MacCleanerCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PR0000010000000000000001 /* XCLocalSwiftPackageReference "Packages/MacCleanerCore" */;
+			productName = MacCleanerCore;
+		};
+		EE0000010000000000000002 /* MacCleanerShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PR0000010000000000000001 /* XCLocalSwiftPackageReference "Packages/MacCleanerCore" */;
+			productName = MacCleanerShared;
+		};
+		EE0000010000000000000003 /* MacCleanerShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PR0000010000000000000001 /* XCLocalSwiftPackageReference "Packages/MacCleanerCore" */;
+			productName = MacCleanerShared;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = FF0000010000000000000001 /* Project object */;
+}
