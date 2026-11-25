@@ -72,6 +72,9 @@ struct UninstallerView: View {
                 viewModel: viewModel,
                 helperStatus: appState.helperStatus,
                 isDryRun: appState.isDryRun,
+                onHelperAction: {
+                    Task { await appState.performHelperAction() }
+                },
                 onConfirm: { viewModel.executeUninstall(appState: appState) }
             )
         }
@@ -243,6 +246,8 @@ struct UninstallerView: View {
                 }
                 .buttonStyle(.glassProminent)
                 .disabled(viewModel.selectedApps.isEmpty)
+                .accessibilityLabel(String(localized: "Uninstall selected applications"))
+                .accessibilityValue(viewModel.totalSelectedBytes.formatted(.byteCount(style: .file)))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)

@@ -5,6 +5,7 @@ struct UninstallConfirmationSheet: View {
     let viewModel: UninstallerViewModel
     let helperStatus: HelperStatus
     let isDryRun: Bool
+    let onHelperAction: () -> Void
     let onConfirm: () -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -54,6 +55,15 @@ struct UninstallConfirmationSheet: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         Spacer()
+                        if helperStatus == .notInstalled {
+                            Button(String(localized: "Install Helper"), action: onHelperAction)
+                                .buttonStyle(.glass)
+                                .controlSize(.small)
+                        } else if helperStatus == .requiresApproval {
+                            Button(String(localized: "Approve…"), action: onHelperAction)
+                                .buttonStyle(.glass)
+                                .controlSize(.small)
+                        }
                     }
                 }
 

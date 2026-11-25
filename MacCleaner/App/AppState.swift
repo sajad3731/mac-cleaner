@@ -123,18 +123,26 @@ public final class AppState {
     public func triggerScanOrRefresh() {
         switch selectedSection {
         case .cleanup:
-            cleanupViewModel.startScan(appState: self)
+            if cleanupViewModel.phase != .scanning && cleanupViewModel.phase != .cleaning {
+                cleanupViewModel.startScan(appState: self)
+            }
         case .uninstaller:
-            pendingUninstallerRefresh = true
+            if uninstallerViewModel.phase != .loading && uninstallerViewModel.phase != .uninstalling {
+                pendingUninstallerRefresh = true
+            }
         }
     }
 
     public func triggerPrimaryDestructiveAction() {
         switch selectedSection {
         case .cleanup:
-            cleanupViewModel.requestCleanConfirmation()
+            if cleanupViewModel.phase == .results && !cleanupViewModel.selectedItems.isEmpty {
+                cleanupViewModel.requestCleanConfirmation()
+            }
         case .uninstaller:
-            pendingCleanOrUninstallTrigger = true
+            if uninstallerViewModel.phase == .ready && !uninstallerViewModel.selectedApps.isEmpty {
+                pendingCleanOrUninstallTrigger = true
+            }
         }
     }
 

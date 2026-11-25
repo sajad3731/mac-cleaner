@@ -34,13 +34,24 @@
         }
       }
     },
-    "App Uninstaller" : {
+    "App Store" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App Uninstaller"
+            "value" : "App Store"
+          }
+        }
+      }
+    },
+    "Applications and all checked user leftovers are moved to the Trash and can be recovered until you empty Trash." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applications and all checked user leftovers are moved to the Trash and can be recovered until you empty Trash."
           }
         }
       }
@@ -52,6 +63,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Approve Mac Cleaner in System Settings → Login Items."
+          }
+        }
+      }
+    },
+    "Approve…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approve…"
           }
         }
       }
@@ -122,6 +144,17 @@
         }
       }
     },
+    "Clean selected items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean selected items"
+          }
+        }
+      }
+    },
     "Cleaning selected items…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -188,6 +221,17 @@
         }
       }
     },
+    "Confirm Dry-Run Uninstall" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm Dry-Run Uninstall"
+          }
+        }
+      }
+    },
     "Continue Without Full Access" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -243,6 +287,17 @@
         }
       }
     },
+    "Dry-run mode is active. Nothing will be quit or moved to the Trash." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dry-run mode is active. Nothing will be quit or moved to the Trash."
+          }
+        }
+      }
+    },
     "Exclusions" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -250,6 +305,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exclusions"
+          }
+        }
+      }
+    },
+    "Failed or Skipped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed or Skipped"
+          }
+        }
+      }
+    },
+    "Force Quit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Force Quit"
           }
         }
       }
@@ -287,6 +364,28 @@
         }
       }
     },
+    "High" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High"
+          }
+        }
+      }
+    },
+    "High confidence match" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High confidence match"
+          }
+        }
+      }
+    },
     "Install" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -294,6 +393,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Install"
+          }
+        }
+      }
+    },
+    "Install Helper" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install Helper"
           }
         }
       }
@@ -320,6 +430,17 @@
         }
       }
     },
+    "Last Used" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Used"
+          }
+        }
+      }
+    },
     "Launch at login" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -342,6 +463,28 @@
         }
       }
     },
+    "Low" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low"
+          }
+        }
+      }
+    },
+    "Low confidence match" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low confidence match"
+          }
+        }
+      }
+    },
     "Mac Cleaner" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -349,6 +492,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac Cleaner"
+          }
+        }
+      }
+    },
+    "Move Apps to Trash" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Apps to Trash"
+          }
+        }
+      }
+    },
+    "Move to Trash" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to Trash"
+          }
+        }
+      }
+    },
+    "Moved to Trash" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved to Trash"
+          }
+        }
+      }
+    },
+    "Moving selected apps and leftovers to Trash…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving selected apps and leftovers to Trash…"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
           }
         }
       }
@@ -375,6 +573,28 @@
         }
       }
     },
+    "No junk files found. Your system is clean." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No junk files found. Your system is clean."
+          }
+        }
+      }
+    },
+    "No leftover support files found." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No leftover support files found."
+          }
+        }
+      }
+    },
     "No scan yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -386,6 +606,17 @@
         }
       }
     },
+    "No third-party applications found." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No third-party applications found."
+          }
+        }
+      }
+    },
     "Not installed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -393,6 +624,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not installed"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         }
       }
@@ -452,6 +694,17 @@
         }
       }
     },
+    "Processed Items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Processed Items"
+          }
+        }
+      }
+    },
     "Quit" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -474,6 +727,17 @@
         }
       }
     },
+    "Refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh"
+          }
+        }
+      }
+    },
     "Remove" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -492,6 +756,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reveal Log in Finder"
+          }
+        }
+      }
+    },
+    "Root" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Root"
           }
         }
       }
@@ -551,6 +826,17 @@
         }
       }
     },
+    "Scanning installed applications…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanning installed applications…"
+          }
+        }
+      }
+    },
     "Scanning…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -580,6 +866,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search applications"
+          }
+        }
+      }
+    },
+    "Select an application to inspect its leftover files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select an application to inspect its leftover files."
+          }
+        }
+      }
+    },
+    "Select apps or drop an .app bundle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select apps or drop an .app bundle"
           }
         }
       }
@@ -617,6 +925,39 @@
         }
       }
     },
+    "Simulating uninstall…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulating uninstall…"
+          }
+        }
+      }
+    },
+    "Size" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Size"
+          }
+        }
+      }
+    },
+    "Skip App" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip App"
+          }
+        }
+      }
+    },
     "Skip caches of running apps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -635,6 +976,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skipped Items"
+          }
+        }
+      }
+    },
+    "Sort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort"
+          }
+        }
+      }
+    },
+    "Sort applications" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort applications"
           }
         }
       }
@@ -701,6 +1064,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uninstall an app…"
+          }
+        }
+      }
+    },
+    "Uninstall selected applications" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uninstall selected applications"
           }
         }
       }

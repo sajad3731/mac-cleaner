@@ -97,6 +97,7 @@ struct CleanupView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .contentTransition(reduceMotion ? .identity : .numericText())
+                .accessibilityLabel(String(localized: "Available space on startup disk: \(capacity.availableBytes.formatted(.byteCount(style: .file)))"))
             }
 
             if let errorMessage = viewModel.errorMessage {
@@ -186,6 +187,16 @@ struct CleanupView: View {
 
     private var resultsView: some View {
         VStack(spacing: 0) {
+            if viewModel.totalFoundBytes == 0 && viewModel.categories.allSatisfy({ !$0.accessState.isLocked }) {
+                Label(
+                    String(localized: "No junk files found. Your system is clean."),
+                    systemImage: "checkmark.circle"
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .padding(.top, 10)
+            }
+
             List {
                 ForEach(viewModel.categories) { category in
                     CleanupCategoryRow(
@@ -219,6 +230,7 @@ struct CleanupView: View {
                     Text(String(localized: "\(viewModel.selectedBytes.formatted(.byteCount(style: .file))) selected"))
                         .font(.callout.weight(.semibold))
                         .contentTransition(reduceMotion ? .identity : .numericText())
+                        .accessibilityLabel(String(localized: "\(viewModel.selectedBytes.formatted(.byteCount(style: .file))) selected for cleanup"))
 
                     Spacer()
 
@@ -226,12 +238,15 @@ struct CleanupView: View {
                         viewModel.startScan(appState: appState)
                     }
                     .buttonStyle(.glass)
+                    .accessibilityHint(String(localized: "Scans all categories again (Command R)"))
 
                     Button(String(localized: "Clean")) {
                         viewModel.requestCleanConfirmation()
                     }
                     .buttonStyle(.glassProminent)
                     .disabled(viewModel.selectedItems.isEmpty)
+                    .accessibilityLabel(String(localized: "Clean selected items"))
+                    .accessibilityValue(viewModel.selectedBytes.formatted(.byteCount(style: .file)))
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)

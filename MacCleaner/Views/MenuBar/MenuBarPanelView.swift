@@ -7,6 +7,7 @@ struct MenuBarPanelView: View {
     @Bindable var appState: AppState
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDropTargeted = false
 
     var body: some View {
@@ -56,7 +57,7 @@ struct MenuBarPanelView: View {
                     Text(String(localized: "\(capacity.availableBytes.formatted(.byteCount(style: .file))) free"))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
-                        .contentTransition(.numericText())
+                        .contentTransition(reduceMotion ? .identity : .numericText())
                 } else {
                     Text(String(localized: "Unavailable"))
                         .font(.caption)
@@ -84,7 +85,8 @@ struct MenuBarPanelView: View {
                     if let bytes = appState.lastScanJunkBytes {
                         Text(bytes.formatted(.byteCount(style: .file)))
                             .font(.title3.weight(.semibold))
-                            .contentTransition(.numericText())
+                            .contentTransition(reduceMotion ? .identity : .numericText())
+                            .accessibilityLabel(String(localized: "Last scan found \(bytes.formatted(.byteCount(style: .file)))"))
                     } else {
                         Text(String(localized: "No scan yet"))
                             .font(.subheadline.weight(.medium))
