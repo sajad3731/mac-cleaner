@@ -280,7 +280,8 @@ public struct PathPolicy: Sendable {
             "Library/CloudStorage",
             "Library/Mail",
             "Library/Messages",
-            "Library/Photos"
+            "Library/Photos",
+            "Library/Safari"
         ]
         for home in homeRoots {
             for subpath in homeDeniedSubpaths {

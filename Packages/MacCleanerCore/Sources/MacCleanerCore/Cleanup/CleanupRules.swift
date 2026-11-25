@@ -6,16 +6,24 @@ import MacCleanerShared
 public struct RunningAppSnapshot: Sendable {
     public let bundleIdentifiers: Set<String>
     public let appNames: Set<String>
+    public let processNames: Set<String>
 
-    public init(bundleIdentifiers: Set<String> = [], appNames: Set<String> = []) {
+    public init(
+        bundleIdentifiers: Set<String> = [],
+        appNames: Set<String> = [],
+        processNames: Set<String> = []
+    ) {
         self.bundleIdentifiers = Set(bundleIdentifiers.map { $0.lowercased() })
         self.appNames = Set(appNames.map { $0.lowercased() })
+        self.processNames = Set(processNames.map { $0.lowercased() })
     }
 
     @MainActor
     public static func current() -> RunningAppSnapshot {
         var ids = Set<String>()
         var names = Set<String>()
+        var procs = Set<String>()
+
         for app in NSWorkspace.shared.runningApplications {
             if let bundleID = app.bundleIdentifier {
                 ids.insert(bundleID.lowercased())
@@ -27,24 +35,112 @@ public struct RunningAppSnapshot: Sendable {
                 names.insert(execName.lowercased())
             }
         }
-        return RunningAppSnapshot(bundleIdentifiers: ids, appNames: names)
+
+        // Also inspect active user-owned processes so background/CLI helpers and
+        // non-LSUIElement app binaries are detected accurately.
+        let currentUID = getuid()
+        for execPath in runningProcessPaths(uid: currentUID) {
+            let execURL = URL(filePath: execPath)
+            let base = execURL.deletingPathExtension().lastPathComponent.lowercased()
+            if !base.isEmpty {
+                procs.insert(base)
+            }
+            if let enclosingBundle = enclosingAppBundleURL(forExecutablePath: execPath),
+               let bundle = Bundle(url: enclosingBundle) {
+                if let bundleID = bundle.bundleIdentifier {
+                    ids.insert(bundleID.lowercased())
+                }
+                let bundleName = enclosingBundle.deletingPathExtension().lastPathComponent.lowercased()
+                if !bundleName.isEmpty {
+                    names.insert(bundleName)
+                }
+            }
+        }
+
+        return RunningAppSnapshot(bundleIdentifiers: ids, appNames: names, processNames: procs)
     }
 
     public func matches(name: String, bundleIdentifier: String?) -> Bool {
-        if let bundleIdentifier, bundleIdentifiers.contains(bundleIdentifier.lowercased()) {
-            return true
-        }
         let lowerName = name.lowercased()
-        if bundleIdentifiers.contains(lowerName) || appNames.contains(lowerName) {
+        let lowerBundle = bundleIdentifier?.lowercased()
+
+        if let lowerBundle, bundleIdentifiers.contains(lowerBundle) {
             return true
         }
-        // Vendor-named cache folders (e.g. ~/Library/Caches/Google holds Chrome's cache).
-        if let prefixes = Self.vendorCacheFolderBundlePrefixes[lowerName] {
-            return bundleIdentifiers.contains { running in
-                prefixes.contains { running.hasPrefix($0) }
+        if bundleIdentifiers.contains(lowerName) || appNames.contains(lowerName) || processNames.contains(lowerName) {
+            return true
+        }
+
+        // Match updater/helper sub-bundle cache folders (e.g. com.vendor.App.ShipIt)
+        // when the main app runs, and match parent cache folders (e.g. com.vendor.App)
+        // when one of its extensions/helpers (e.g. com.vendor.App.FinderSyncExtension) runs.
+        for candidate in [lowerBundle, lowerName].compactMap({ $0 }) where candidate.contains(".") {
+            if bundleIdentifiers.contains(where: { running in
+                candidate.hasPrefix(running + ".") || running.hasPrefix(candidate + ".")
+            }) {
+                return true
             }
         }
+
+        // Vendor-named cache folders (e.g. ~/Library/Caches/Google holds Chrome's cache).
+        if let prefixes = Self.vendorCacheFolderBundlePrefixes[lowerName] {
+            if bundleIdentifiers.contains(where: { running in
+                prefixes.contains { running.hasPrefix($0) }
+            }) {
+                return true
+            }
+        }
+
+        // CLI / helper cache folders tied to active processes.
+        if let procTargets = Self.processCacheFolderNames[lowerName] {
+            if procTargets.contains(where: { processNames.contains($0) || appNames.contains($0) }) {
+                return true
+            }
+        }
+
         return false
+    }
+
+    private static func runningProcessPaths(uid: uid_t) -> [String] {
+        let estimatedCount = max(256, Int(proc_listallpids(nil, 0)))
+        var pids = [pid_t](repeating: 0, count: estimatedCount * 2)
+        let bytesReturned = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+        guard bytesReturned > 0 else { return [] }
+        let count = Int(bytesReturned) / MemoryLayout<pid_t>.size
+
+        var paths: [String] = []
+        paths.reserveCapacity(count)
+        let maxPathBytes = Int(MAXPATHLEN) * 4
+        var pathBuf = [CChar](repeating: 0, count: maxPathBytes)
+
+        for i in 0..<count {
+            let pid = pids[i]
+            guard pid > 0 else { continue }
+            var bsdInfo = proc_bsdinfo()
+            let infoSize = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bsdInfo, Int32(MemoryLayout<proc_bsdinfo>.size))
+            if infoSize == MemoryLayout<proc_bsdinfo>.size, bsdInfo.pbi_uid != uid {
+                continue
+            }
+            let len = proc_pidpath(pid, &pathBuf, UInt32(maxPathBytes))
+            if len > 0 {
+                let path = pathBuf.withUnsafeBufferPointer { ptr in
+                    String(cString: ptr.baseAddress!)
+                }
+                paths.append(path)
+            }
+        }
+        return paths
+    }
+
+    private static func enclosingAppBundleURL(forExecutablePath path: String) -> URL? {
+        let components = (path as NSString).pathComponents
+        for (index, component) in components.enumerated() where component.lowercased().hasSuffix(".app") {
+            if index + 1 < components.count, components[index + 1] == "Contents" {
+                let appPath = NSString.path(withComponents: Array(components.prefix(index + 1)))
+                return URL(filePath: appPath, directoryHint: .isDirectory)
+            }
+        }
+        return nil
     }
 
     /// Cache folders named after a vendor rather than an app, mapped to the
@@ -54,6 +150,7 @@ public struct RunningAppSnapshot: Sendable {
         "mozilla": ["org.mozilla."],
         "firefox": ["org.mozilla."],
         "bravesoftware": ["com.brave."],
+        "duckduckgo": ["com.duckduckgo."],
         "microsoft": ["com.microsoft."],
         "microsoft edge": ["com.microsoft.edgemac"],
         "vivaldi": ["com.vivaldi."],
@@ -63,8 +160,61 @@ public struct RunningAppSnapshot: Sendable {
         "zoom.us": ["us.zoom."],
         "telegram desktop": ["com.tdesktop.", "ru.keepcoder.telegram"],
         "discord": ["com.hnc.discord"],
-        "spotify": ["com.spotify."]
+        "spotify": ["com.spotify."],
+        "claude-cli-nodejs": ["com.anthropic.claudefordesktop"],
+        "copilot": ["com.github.githubapp"],
+        "github-copilot-sdk": ["com.github.githubapp"],
+        "github-copilot-git-ownership-v1": ["com.github.githubapp"]
     ]
+
+    static let processCacheFolderNames: [String: [String]] = [
+        "claude-cli-nodejs": ["claude"],
+        "copilot": ["copilot", "github-copilot"]
+    ]
+}
+
+public protocol ConnectedDeviceProviding: Sendable {
+    func connectedOSVersions() -> Set<String>
+}
+
+public struct LiveConnectedDeviceProvider: ConnectedDeviceProviding {
+    public init() {}
+
+    public func connectedOSVersions() -> Set<String> {
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/xcrun")
+        process.arguments = ["devicectl", "list", "devices", "-j", "/dev/stdout"]
+        let stdout = Pipe()
+        process.standardOutput = stdout
+        process.standardError = Pipe()
+
+        do {
+            try process.run()
+            let data = stdout.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            guard process.terminationStatus == 0,
+                  let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let result = json["result"] as? [String: Any],
+                  let devices = result["devices"] as? [[String: Any]] else {
+                return []
+            }
+            var versions = Set<String>()
+            for device in devices {
+                let connState = (device["connectionProperties"] as? [String: Any])?["tunnelState"] as? String
+                let transport = (device["connectionProperties"] as? [String: Any])?["transportType"] as? String
+                guard connState == "connected" || transport == "wired" || transport == "localNetwork" else {
+                    continue
+                }
+                if let osVersion = (device["deviceProperties"] as? [String: Any])?["osVersionNumber"] as? String,
+                   !osVersion.isEmpty {
+                    versions.insert(osVersion)
+                }
+            }
+            return versions
+        } catch {
+            return []
+        }
+    }
 }
 
 public struct UnavailableSimulatorsSummary: Sendable, Equatable {
@@ -164,6 +314,7 @@ public struct CleanupEnvironment: Sendable {
     public let hasFullDiskAccess: Bool
     public let helperStatus: HelperStatus
     public let simctlProvider: any SimctlProviding
+    public let connectedDeviceProvider: any ConnectedDeviceProviding
     public let zipInstallerInspector: @Sendable (String) -> Bool
     public let environmentVariables: [String: String]
 
@@ -180,6 +331,7 @@ public struct CleanupEnvironment: Sendable {
         hasFullDiskAccess: Bool,
         helperStatus: HelperStatus,
         simctlProvider: any SimctlProviding = LiveSimctlProvider(),
+        connectedDeviceProvider: any ConnectedDeviceProviding = LiveConnectedDeviceProvider(),
         zipInstallerInspector: @escaping @Sendable (String) -> Bool = CleanupRuleEvaluator.defaultZipContainsInstaller,
         environmentVariables: [String: String] = ProcessInfo.processInfo.environment
     ) {
@@ -195,6 +347,7 @@ public struct CleanupEnvironment: Sendable {
         self.hasFullDiskAccess = hasFullDiskAccess
         self.helperStatus = helperStatus
         self.simctlProvider = simctlProvider
+        self.connectedDeviceProvider = connectedDeviceProvider
         self.zipInstallerInspector = zipInstallerInspector
         self.environmentVariables = environmentVariables
     }
@@ -245,6 +398,96 @@ public enum CleanupRuleEvaluator {
         "go-build"
     ]
 
+    /// System, sync, account, and browser-safety caches whose deletion disrupts
+    /// running Apple launchd daemons, forces large re-downloads, or invalidates auth/sync state.
+    private static let protectedSystemCacheNamesLowercased: Set<String> = [
+        "cloudkit",
+        "com.apple.cloudd",
+        "com.apple.bird",
+        "com.apple.nsurlsessiond",
+        "com.apple.homekit",
+        "com.apple.homed",
+        "com.apple.safari",
+        "com.apple.safari.safebrowsing",
+        "geoservices",
+        "com.apple.akd",
+        "com.apple.appleaccountd",
+        "com.apple.amsaccountsd",
+        "com.apple.authenticationservicescore.authenticationservicesagent",
+        "com.apple.icloudwebd",
+        "com.apple.itunescloudd",
+        "com.apple.appstoreagent",
+        "com.apple.storekitagent",
+        "com.apple.managedappdistributionagent",
+        "com.apple.askpermissiond",
+        "com.apple.applemediaservices",
+        "com.apple.amsengagementd",
+        "com.apple.amplibraryagent",
+        "com.apple.commerce",
+        "com.apple.remindd",
+        "com.apple.dataaccess.dataaccessd",
+        "com.apple.cache_delete",
+        "com.apple.chrono",
+        "com.apple.containermanagerd",
+        "com.apple.spotlight",
+        "com.apple.geoanalyticsd",
+        "com.apple.proactive.eventtracker",
+        "com.apple.duetexpertd",
+        "com.apple.parsecd",
+        "com.apple.nbagent",
+        "com.apple.ctcategories.service",
+        "com.apple.tipsd",
+        "com.apple.helpd",
+        "com.apple.feedbacklogger",
+        "com.apple.cloudtelemetry",
+        "com.apple.sirittsd",
+        "com.apple.avatarkit",
+        "com.apple.businessservicesd",
+        "com.apple.ap.adprivacyd",
+        "com.apple.gamed",
+        "gamekit",
+        "com.apple.dictionaryservices",
+        "com.apple.nsservicescache.plist",
+        "com.apple.preferencepanes.usercache",
+        "com.apple.systemsettings.menucache",
+        "com.apple.tiswitcher.cache",
+        "spindump",
+        "installation"
+    ]
+
+    private static let protectedTemporaryCacheNamesLowercased: Set<String> = protectedSystemCacheNamesLowercased.union([
+        "com.apple.finder",
+        "com.apple.controlcenter",
+        "com.apple.windowmanager",
+        "com.apple.notificationcenterui",
+        "com.apple.securityagent",
+        "com.apple.localauthentication.uiagent",
+        "com.apple.dock.helper",
+        "com.apple.systempreferences",
+        "com.apple.iconservicesagent",
+        "com.apple.fontregistry",
+        "com.apple.wallpaper.agent",
+        "com.apple.wallpaper.extension.legacy",
+        "com.apple.wallpaper-settings.extension"
+    ])
+
+    /// Large downloaded browser/SDK/toolchain runtimes placed inside ~/Library/Caches
+    /// that require heavy re-downloads or carry active tool lock files.
+    private static func isUncheckedByDefaultUserCache(name: String) -> Bool {
+        let lower = name.lowercased()
+        let exact: Set<String> = [
+            "ms-playwright",
+            "copilot",
+            "github-copilot-sdk",
+            "android-cache-cleaner-tools"
+        ]
+        if exact.contains(lower) {
+            return true
+        }
+        return lower.hasPrefix("github-copilot-git-")
+            || lower.hasPrefix("copilot-desktop-gh-")
+    }
+
     private static func scanUserCaches(
         env: CleanupEnvironment,
         policy: PathPolicy,
@@ -260,12 +503,16 @@ public enum CleanupRuleEvaluator {
             if Task.isCancelled { break }
             let path = childURL.path
             let name = childURL.lastPathComponent
+            let lowerName = name.lowercased()
 
-            // Never clean Mac Cleaner itself, and avoid double-counting Developer Caches.
+            // Never clean Mac Cleaner itself, protected OS/sync/account caches, and avoid double-counting Developer Caches.
             if name == AppConstants.bundleIdentifier || name == AppConstants.displayName || name == "MacCleaner" {
                 continue
             }
             if developerCacheNamesInLibraryCaches.contains(name) {
+                continue
+            }
+            if protectedSystemCacheNamesLowercased.contains(lowerName) {
                 continue
             }
 
@@ -288,7 +535,8 @@ public enum CleanupRuleEvaluator {
             let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
             guard size > 0 else { continue }
 
-            let modDate = SafeFileOps.modificationDate(at: childURL)
+            let modDate = effectiveNewestModificationDate(at: childURL)
+            let defaultSelected = CleanupCategoryID.userCaches.defaultChecked && !isUncheckedByDefaultUserCache(name: name)
             items.append(
                 CleanupItem(
                     categoryID: .userCaches,
@@ -298,7 +546,7 @@ public enum CleanupRuleEvaluator {
                     modifiedDate: modDate,
                     action: isDir ? .permanentDeleteContents : .permanentDelete,
                     bundleIdentifier: name,
-                    isSelected: CleanupCategoryID.userCaches.defaultChecked
+                    isSelected: defaultSelected
                 )
             )
         }
@@ -328,6 +576,9 @@ public enum CleanupRuleEvaluator {
                 if name == AppConstants.logsDirectoryName || name == "DiagnosticReports" {
                     continue
                 }
+                if env.settings.skipRunningAppCaches, env.runningApps.matches(name: name, bundleIdentifier: name) {
+                    continue
+                }
                 if isExcluded(path: path, bundleID: name, exclusions: env.settings.exclusions) {
                     continue
                 }
@@ -336,7 +587,7 @@ public enum CleanupRuleEvaluator {
                     continue
                 }
 
-                let modDate = SafeFileOps.modificationDate(at: childURL)
+                let modDate = effectiveNewestModificationDate(at: childURL)
                 guard let modDate, modDate < cutoff else { continue }
 
                 let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
@@ -410,8 +661,15 @@ public enum CleanupRuleEvaluator {
             if Task.isCancelled { break }
             let path = childURL.path
             let name = childURL.lastPathComponent
+            let lowerName = name.lowercased()
 
             if name == AppConstants.bundleIdentifier {
+                continue
+            }
+            if protectedTemporaryCacheNamesLowercased.contains(lowerName) {
+                continue
+            }
+            if env.settings.skipRunningAppCaches, env.runningApps.matches(name: name, bundleIdentifier: name) {
                 continue
             }
             if isExcluded(path: path, bundleID: name, exclusions: env.settings.exclusions) {
@@ -422,7 +680,7 @@ public enum CleanupRuleEvaluator {
                 continue
             }
 
-            let modDate = SafeFileOps.modificationDate(at: childURL)
+            let modDate = effectiveNewestModificationDate(at: childURL)
             guard let modDate, modDate < cutoff else { continue }
 
             let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
@@ -453,6 +711,8 @@ public enum CleanupRuleEvaluator {
         allowedRoots: [String]
     ) -> CleanupCategoryResult {
         var items: [CleanupItem] = []
+        let isXcodeRunning = env.runningApps.matches(name: "Xcode", bundleIdentifier: "com.apple.dt.Xcode")
+        let activeDerivedDataCutoff = env.now.addingTimeInterval(-86_400)
 
         // 1. DerivedData
         let derivedDataRoot = "\(env.homeDirectory)/Library/Developer/Xcode/DerivedData"
@@ -460,6 +720,7 @@ public enum CleanupRuleEvaluator {
             for childURL in children {
                 if Task.isCancelled { break }
                 let path = childURL.path
+                let dirName = childURL.lastPathComponent
                 if isExcluded(path: path, bundleID: nil, exclusions: env.settings.exclusions) { continue }
                 guard !isSymbolicLink(atPath: path),
                       (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
@@ -467,32 +728,48 @@ public enum CleanupRuleEvaluator {
                 }
                 let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
                 guard size > 0 else { continue }
+
+                let newestModDate = effectiveNewestModificationDate(at: childURL)
+                let isSharedCompilerCache = dirName == "ModuleCache.noindex"
+                    || dirName == "CompilationCache.noindex"
+                    || dirName == "SDKStatCaches.noindex"
+                let isRecentlyActiveWhileXcodeOpen = isXcodeRunning
+                    && (isSharedCompilerCache || (newestModDate.map { $0 >= activeDerivedDataCutoff } ?? false))
+
                 items.append(
                     CleanupItem(
                         categoryID: .xcodeJunk,
-                        displayName: "DerivedData/\(childURL.lastPathComponent)",
+                        displayName: "DerivedData/\(dirName)",
                         path: path,
                         sizeBytes: size,
-                        modifiedDate: SafeFileOps.modificationDate(at: childURL),
+                        modifiedDate: newestModDate,
                         action: .permanentDelete,
-                        isSelected: CleanupCategoryID.xcodeJunk.defaultChecked
+                        isSelected: CleanupCategoryID.xcodeJunk.defaultChecked && !isRecentlyActiveWhileXcodeOpen
                     )
                 )
             }
         }
 
-        // 2. iOS DeviceSupport (all but the newest per platform)
+        // 2. iOS DeviceSupport (keep the newest version AND any connected device's OS version)
         let deviceSupportRoot = "\(env.homeDirectory)/Library/Developer/Xcode/iOS DeviceSupport"
         if let children = listDirectChildren(of: deviceSupportRoot) {
             let validDirs = children.filter { url in
                 !isSymbolicLink(atPath: url.path) && isDirectory(atPath: url.path)
             }
             if validDirs.count > 1 {
+                let connectedVersions = env.connectedDeviceProvider.connectedOSVersions()
+                    .map { parseOSVersionComponents($0) }
+                    .filter { !$0.isEmpty }
                 let sortedNewestFirst = validDirs.sorted { lhs, rhs in
                     compareDeviceSupportNewerFirst(lhs: lhs, rhs: rhs)
                 }
                 for olderURL in sortedNewestFirst.dropFirst() {
                     if Task.isCancelled { break }
+                    let folderVersion = parseOSVersionComponents(olderURL.lastPathComponent)
+                    if !folderVersion.isEmpty,
+                       connectedVersions.contains(where: { deviceSupportMatchesVersion(folderVersion, connected: $0) }) {
+                        continue
+                    }
                     let path = olderURL.path
                     if isExcluded(path: path, bundleID: nil, exclusions: env.settings.exclusions) { continue }
                     guard (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
@@ -608,18 +885,18 @@ public enum CleanupRuleEvaluator {
         policy: PathPolicy,
         allowedRoots: [String]
     ) -> CleanupCategoryResult {
-        var candidates: [(label: String, path: String)] = [
-            ("npm Cache", "\(env.homeDirectory)/.npm/_cacache"),
-            ("pnpm Store", "\(env.homeDirectory)/Library/pnpm/store"),
-            ("pnpm Store (~/.pnpm-store)", "\(env.homeDirectory)/.pnpm-store"),
-            ("pnpm Cache", "\(env.homeDirectory)/Library/Caches/pnpm"),
-            ("Yarn Cache", "\(env.homeDirectory)/Library/Caches/Yarn"),
-            ("Yarn Cache (~/.yarn)", "\(env.homeDirectory)/.yarn/cache"),
-            ("Gradle Caches", "\(env.homeDirectory)/.gradle/caches"),
-            ("CocoaPods Cache", "\(env.homeDirectory)/Library/Caches/CocoaPods"),
-            ("pip Cache", "\(env.homeDirectory)/Library/Caches/pip"),
-            ("Homebrew Cache", "\(env.homeDirectory)/Library/Caches/Homebrew"),
-            ("Go Build Cache", "\(env.homeDirectory)/Library/Caches/go-build")
+        var candidates: [(label: String, path: String, defaultSelected: Bool)] = [
+            ("npm Cache", "\(env.homeDirectory)/.npm/_cacache", true),
+            ("pnpm Store", "\(env.homeDirectory)/Library/pnpm/store", false),
+            ("pnpm Store (~/.pnpm-store)", "\(env.homeDirectory)/.pnpm-store", false),
+            ("pnpm Cache", "\(env.homeDirectory)/Library/Caches/pnpm", true),
+            ("Yarn Cache", "\(env.homeDirectory)/Library/Caches/Yarn", true),
+            ("Yarn Cache (~/.yarn)", "\(env.homeDirectory)/.yarn/cache", true),
+            ("Gradle Caches", "\(env.homeDirectory)/.gradle/caches", true),
+            ("CocoaPods Cache", "\(env.homeDirectory)/Library/Caches/CocoaPods", true),
+            ("pip Cache", "\(env.homeDirectory)/Library/Caches/pip", true),
+            ("Homebrew Cache", "\(env.homeDirectory)/Library/Caches/Homebrew", true),
+            ("Go Build Cache", "\(env.homeDirectory)/Library/Caches/go-build", true)
         ]
 
         var extraAllowedRoots = allowedRoots
@@ -627,7 +904,7 @@ public enum CleanupRuleEvaluator {
             let cleanGoCache = PathPolicy.cleanLexicalPath(goCache)
             if policy.isPath(cleanGoCache, withinAnyOf: [env.homeDirectory], allowExactMatch: false),
                !candidates.contains(where: { $0.path == cleanGoCache }) {
-                candidates.append(("Go Build Cache (GOCACHE)", cleanGoCache))
+                candidates.append(("Go Build Cache (GOCACHE)", cleanGoCache, true))
                 extraAllowedRoots.append(cleanGoCache)
             }
         }
@@ -653,9 +930,9 @@ public enum CleanupRuleEvaluator {
                     displayName: candidate.label,
                     path: path,
                     sizeBytes: size,
-                    modifiedDate: SafeFileOps.modificationDate(at: URL(filePath: path)),
+                    modifiedDate: effectiveNewestModificationDate(at: URL(filePath: path)),
                     action: .permanentDeleteContents,
-                    isSelected: CleanupCategoryID.developerCaches.defaultChecked
+                    isSelected: CleanupCategoryID.developerCaches.defaultChecked && candidate.defaultSelected
                 )
             )
         }
@@ -954,7 +1231,7 @@ public enum CleanupRuleEvaluator {
                       (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
                     continue
                 }
-                guard let modDate = SafeFileOps.modificationDate(at: childURL), modDate < cutoff else { continue }
+                guard let modDate = effectiveNewestModificationDate(at: childURL), modDate < cutoff else { continue }
                 let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
                 guard size > 0 else { continue }
                 items.append(
@@ -1144,6 +1421,49 @@ public enum CleanupRuleEvaluator {
         let lDate = SafeFileOps.modificationDate(at: lhs) ?? .distantPast
         let rDate = SafeFileOps.modificationDate(at: rhs) ?? .distantPast
         return lDate > rDate
+    }
+
+    private static func effectiveNewestModificationDate(at url: URL) -> Date? {
+        var st = stat()
+        guard lstat(url.path, &st) == 0 else { return nil }
+        let mode = st.st_mode & S_IFMT
+        let topDate = SafeFileOps.modificationDate(at: url)
+        guard mode == S_IFDIR else { return topDate }
+
+        let keys: [URLResourceKey] = [.isSymbolicLinkKey, .isRegularFileKey, .contentModificationDateKey]
+        guard let enumerator = FileManager.default.enumerator(
+            at: url,
+            includingPropertiesForKeys: keys,
+            options: []
+        ) else {
+            return topDate
+        }
+
+        var newestFileDate: Date?
+        while let entry = enumerator.nextObject() as? URL {
+            if Task.isCancelled { break }
+            guard let values = try? entry.resourceValues(forKeys: Set(keys)) else { continue }
+            if values.isSymbolicLink == true {
+                enumerator.skipDescendants()
+                continue
+            }
+            if values.isRegularFile == true,
+               let entryDate = values.contentModificationDate ?? SafeFileOps.modificationDate(at: entry) {
+                if newestFileDate == nil || entryDate > newestFileDate! {
+                    newestFileDate = entryDate
+                }
+            }
+        }
+        return newestFileDate ?? topDate
+    }
+
+    private static func deviceSupportMatchesVersion(_ folderVersion: [Int], connected: [Int]) -> Bool {
+        guard !folderVersion.isEmpty, !connected.isEmpty else { return false }
+        if folderVersion == connected { return true }
+        if folderVersion.count >= 2 && connected.count >= 2 {
+            return folderVersion[0] == connected[0] && folderVersion[1] == connected[1]
+        }
+        return false
     }
 
     private static func parseOSVersionComponents(_ name: String) -> [Int] {

@@ -77,6 +77,7 @@ public struct LeftoverFinder: Sendable {
                 (.applicationSupport, .userApplicationSupport, "\(userLib)/Application Support/\(bundleID)"),
                 (.cachesAndWebData, .userCaches, "\(userLib)/Caches/\(bundleID)"),
                 (.cachesAndWebData, .userHTTPStorages, "\(userLib)/HTTPStorages/\(bundleID)"),
+                (.cachesAndWebData, .userCookies, "\(userLib)/HTTPStorages/\(bundleID).binarycookies"),
                 (.cachesAndWebData, .userWebKit, "\(userLib)/WebKit/\(bundleID)"),
                 (.cachesAndWebData, .userCookies, "\(userLib)/Cookies/\(bundleID).binarycookies"),
                 (.preferencesAndState, .userPreferences, "\(userLib)/Preferences/\(bundleID).plist"),
@@ -312,28 +313,42 @@ public struct LeftoverFinder: Sendable {
             }
         }
 
-        // 8. ~/Library/Group Containers/<teamID>.* ONLY if no other installed app from the same team uses it.
-        if let teamID = app.teamIdentifier, !teamID.isEmpty {
-            let otherAppsShareTeam = allInstalledApps.contains { other in
-                other.bundleURL != app.bundleURL && other.teamIdentifier == teamID
+        // 8. ~/Library/Group Containers/<teamID>.* ONLY if no other installed app from the same team uses it
+        // and the container does not belong to another installed app's bundle ID or application-groups entitlement.
+        let effectiveTeamID = app.teamIdentifier ?? app.entitlementTeamIdentifier
+        if let teamID = effectiveTeamID, !teamID.isEmpty {
+            let otherApps = allInstalledApps.filter { $0.bundleURL != app.bundleURL }
+            let otherAppsShareTeam = otherApps.contains { other in
+                other.teamIdentifier == teamID || other.entitlementTeamIdentifier == teamID
             }
             if !otherAppsShareTeam {
                 let groupContainersDir = "\(userLib)/Group Containers"
                 for child in listDirectChildren(of: groupContainersDir) {
                     let filename = child.lastPathComponent
-                    if filename.hasPrefix("\(teamID).") {
-                        if let item = makeFileLeftover(
-                            appID: app.id,
-                            category: .containers,
-                            kind: .userGroupContainer,
-                            confidence: .low,
-                            requiresHelper: false,
-                            path: child.path,
-                            policy: policy,
-                            allowedRoots: allowedUserRoots
-                        ) {
-                            appendIfUnique(item)
+                    guard filename.hasPrefix("\(teamID).") else { continue }
+                    let suffix = String(filename.dropFirst(teamID.count + 1))
+                    let claimedByOtherApp = otherApps.contains { other in
+                        if other.applicationGroups.contains(filename) {
+                            return true
                         }
+                        if let otherBundleID = other.bundleIdentifier, !otherBundleID.isEmpty {
+                            return suffix == otherBundleID || suffix.hasPrefix("\(otherBundleID).")
+                        }
+                        return false
+                    }
+                    guard !claimedByOtherApp else { continue }
+
+                    if let item = makeFileLeftover(
+                        appID: app.id,
+                        category: .containers,
+                        kind: .userGroupContainer,
+                        confidence: .low,
+                        requiresHelper: false,
+                        path: child.path,
+                        policy: policy,
+                        allowedRoots: allowedUserRoots
+                    ) {
+                        appendIfUnique(item)
                     }
                 }
             }

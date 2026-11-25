@@ -19,6 +19,8 @@ public struct InstalledApp: Identifiable, Hashable, Sendable {
     public let lastUsedDate: Date?
     public let isAppStoreApp: Bool
     public let teamIdentifier: String?
+    public let entitlementTeamIdentifier: String?
+    public let applicationGroups: [String]
 
     public init(
         name: String,
@@ -29,7 +31,9 @@ public struct InstalledApp: Identifiable, Hashable, Sendable {
         bundleSizeBytes: Int64,
         lastUsedDate: Date?,
         isAppStoreApp: Bool,
-        teamIdentifier: String?
+        teamIdentifier: String?,
+        entitlementTeamIdentifier: String? = nil,
+        applicationGroups: [String] = []
     ) {
         self.id = bundleURL.path
         self.name = name
@@ -41,6 +45,8 @@ public struct InstalledApp: Identifiable, Hashable, Sendable {
         self.lastUsedDate = lastUsedDate
         self.isAppStoreApp = isAppStoreApp
         self.teamIdentifier = teamIdentifier
+        self.entitlementTeamIdentifier = entitlementTeamIdentifier
+        self.applicationGroups = applicationGroups
     }
 }
 

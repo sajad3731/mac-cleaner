@@ -122,7 +122,7 @@ public struct AppInventory: Sendable {
 
         let receiptURL = bundleURL.appendingPathComponent("Contents/_MASReceipt/receipt")
         let isMAS = FileManager.default.fileExists(atPath: receiptURL.path)
-        let teamID = extractTeamIdentifier(bundleURL: bundleURL)
+        let signing = extractSigningMetadata(bundleURL: bundleURL)
         let sizeBytes = (try? SafeFileOps.allocatedSize(atPath: bundleURL.path)) ?? 0
 
         let lastUsed = lastUsedOverride ?? (try? bundleURL.resourceValues(forKeys: [.contentAccessDateKey]).contentAccessDate)
@@ -136,7 +136,9 @@ public struct AppInventory: Sendable {
             bundleSizeBytes: sizeBytes,
             lastUsedDate: lastUsed,
             isAppStoreApp: isMAS,
-            teamIdentifier: teamID
+            teamIdentifier: signing.teamID,
+            entitlementTeamIdentifier: signing.entitlementTeamID,
+            applicationGroups: signing.applicationGroups
         )
     }
 
@@ -166,11 +168,15 @@ public struct AppInventory: Sendable {
         return status == errSecSuccess
     }
 
-    private func extractTeamIdentifier(bundleURL: URL) -> String? {
+    private func extractSigningMetadata(bundleURL: URL) -> (
+        teamID: String?,
+        entitlementTeamID: String?,
+        applicationGroups: [String]
+    ) {
         var staticCode: SecStaticCode?
         guard SecStaticCodeCreateWithPath(bundleURL as CFURL, SecCSFlags(), &staticCode) == errSecSuccess,
               let staticCode else {
-            return nil
+            return (nil, nil, [])
         }
         var infoCF: CFDictionary?
         guard SecCodeCopySigningInformation(
@@ -178,12 +184,26 @@ public struct AppInventory: Sendable {
             SecCSFlags(rawValue: kSecCSSigningInformation),
             &infoCF
         ) == errSecSuccess,
-              let info = infoCF as? [String: Any],
-              let teamID = info[kSecCodeInfoTeamIdentifier as String] as? String,
-              !teamID.isEmpty else {
-            return nil
+              let info = infoCF as? [String: Any] else {
+            return (nil, nil, [])
         }
-        return teamID
+
+        let rawTeam = info[kSecCodeInfoTeamIdentifier as String] as? String
+        let teamID = (rawTeam?.isEmpty == false) ? rawTeam : nil
+
+        let entitlements = info[kSecCodeInfoEntitlementsDict as String] as? [String: Any]
+        let groups = entitlements?["com.apple.security.application-groups"] as? [String] ?? []
+
+        var entitlementTeamID: String? = entitlements?["com.apple.developer.team-identifier"] as? String
+        if entitlementTeamID == nil,
+           let appID = entitlements?["com.apple.application-identifier"] as? String,
+           let dotIndex = appID.firstIndex(of: ".") {
+            let prefix = String(appID[..<dotIndex])
+            if !prefix.isEmpty {
+                entitlementTeamID = prefix
+            }
+        }
+        return (teamID, entitlementTeamID, groups)
     }
 
     private func scanDirectoriesDirectly(roots: [String]) -> [URL] {
