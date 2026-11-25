@@ -34,6 +34,16 @@ Build a universal `Mac Cleaner.app` bundle (`arm64` + `x86_64`) in `build/Mac Cl
 ./Scripts/build-app.sh release universal
 ```
 
+Package an ad-hoc signed universal DMG (`build/Mac Cleaner-<version>.dmg`) containing `Mac Cleaner.app` and an `Applications` symlink (no Developer ID signing or notarization):
+
+```bash
+./Scripts/package-dmg.sh
+```
+
+> **Note on ad-hoc signed DMG / app builds:**
+> - On first launch, macOS Gatekeeper blocks double-clicking an ad-hoc signed app that is not notarized; open it with **right-click (Control-click) → Open** (or allow it in **System Settings → Privacy & Security**).
+> - System-level Cleanup categories (`System Caches`, `System Logs`) and root-owned Uninstaller leftovers stay locked in ad-hoc builds because registering the privileged helper requires an Apple Developer signing identity.
+
 ## Signing Configuration
 
 By default, builds use ad-hoc signing (`CODE_SIGN_IDENTITY = -`) so the project compiles and runs locally without an Apple Developer account. In ad-hoc mode, user-level Cleanup and Uninstaller features work normally while system-level cleanup and root-owned uninstaller items remain locked.
