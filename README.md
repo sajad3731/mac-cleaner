@@ -50,11 +50,11 @@ Package an ad-hoc signed universal DMG (`build/Mac Cleaner-<version>.dmg`) conta
 
 > **Note on ad-hoc signed DMG / app builds:**
 > - On first launch, macOS Gatekeeper blocks double-clicking an ad-hoc signed app that is not notarized; open it with **right-click (Control-click) → Open** (or allow it in **System Settings → Privacy & Security**).
-> - System-level Cleanup categories (`System Caches`, `System Logs`) and root-owned Uninstaller leftovers stay locked in ad-hoc builds because registering the privileged helper requires an Apple Developer signing identity.
+> - System-level Cleanup categories (`System Caches`, `System Logs`) stay locked in ad-hoc builds because registering the privileged helper requires an Apple Developer signing identity. The Uninstaller still removes root-owned apps and leftovers: macOS asks for an administrator password once per uninstall instead.
 
 ## Signing Configuration
 
-By default, builds use ad-hoc signing (`CODE_SIGN_IDENTITY = -`) so the project compiles and runs locally without an Apple Developer account. In ad-hoc mode, user-level Cleanup and Uninstaller features work normally while system-level cleanup and root-owned uninstaller items remain locked.
+By default, builds use ad-hoc signing (`CODE_SIGN_IDENTITY = -`) so the project compiles and runs locally without an Apple Developer account. In ad-hoc mode, user-level Cleanup and Uninstaller features work normally and system-level cleanup stays locked. Root-owned uninstaller items (for example an app installed by a `.pkg` as `root:admin`, its LaunchDaemons and `/Library/Application Support` folders) go through one administrator authorization (`osascript … with administrator privileges`) per uninstall.
 
 To sign with your Apple Development or Developer ID certificate (required for `SMAppService.daemon` and XPC code signing verification):
 
@@ -103,6 +103,14 @@ If macOS displays **Needs approval**:
 2. In **System Settings → General → Login Items & Extensions**, enable **Mac Cleaner**.
 
 You can unregister the helper at any time from **Settings → System Cleanup Helper → Uninstall**.
+
+### How the Uninstaller removes root-owned items
+
+1. It quits the app, boots its launch agents out of your GUI domain, and stops its user-owned background processes.
+2. It sends every root-level step in one batch: boot out LaunchDaemons, stop root-owned processes that run from the items being removed, move root-owned items to your Trash (re-owned to you so emptying the Trash needs no password), and forget package receipts. With the helper installed and every step supported by it, no password is asked; otherwise macOS asks for an administrator password once.
+3. It moves your user-owned items to the Trash. A failure on one item never blocks the others; the results screen lists every failure with its reason, and **Done** reloads the list from disk.
+
+Besides bundle-ID matches, the Uninstaller finds vendor files stored under other names (for example Logi Options+ in `/Library/Application Support/Logitech.localized` and `/Library/Application Support/Logi`) from the `Program` paths of the app's launchd jobs, vendor folders named after the bundle ID's vendor, and bundles in the Applications folders signed by the same team. Folders named like the app are checked by default; other vendor items, including other apps from the same developer, are listed unchecked.
 
 ## Granting Full Disk Access
 
