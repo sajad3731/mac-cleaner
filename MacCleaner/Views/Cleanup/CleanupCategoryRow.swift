@@ -8,6 +8,25 @@ struct CleanupCategoryRow: View {
     let onToggleExpand: () -> Void
     let onToggleCategory: (Bool) -> Void
     let onToggleItem: (String, Bool) -> Void
+    let onUnlockHelper: (() -> Void)?
+
+    init(
+        category: CleanupCategoryResult,
+        isExpanded: Bool,
+        reduceMotion: Bool,
+        onToggleExpand: @escaping () -> Void,
+        onToggleCategory: @escaping (Bool) -> Void,
+        onToggleItem: @escaping (String, Bool) -> Void,
+        onUnlockHelper: (() -> Void)? = nil
+    ) {
+        self.category = category
+        self.isExpanded = isExpanded
+        self.reduceMotion = reduceMotion
+        self.onToggleExpand = onToggleExpand
+        self.onToggleCategory = onToggleCategory
+        self.onToggleItem = onToggleItem
+        self.onUnlockHelper = onUnlockHelper
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -64,15 +83,25 @@ struct CleanupCategoryRow: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(category.totalBytes.formatted(.byteCount(style: .file)))
-                        .font(.callout.weight(.semibold))
-                        .monospacedDigit()
-                        .contentTransition(reduceMotion ? .identity : .numericText())
+                    if case .requiresPrivilegedHelper = category.accessState, let onUnlockHelper {
+                        Button(String(localized: "Install Helper"), action: onUnlockHelper)
+                            .buttonStyle(.glass)
+                            .controlSize(.small)
+                    } else if case .helperNeedsApproval = category.accessState, let onUnlockHelper {
+                        Button(String(localized: "Approve…"), action: onUnlockHelper)
+                            .buttonStyle(.glass)
+                            .controlSize(.small)
+                    } else {
+                        Text(category.totalBytes.formatted(.byteCount(style: .file)))
+                            .font(.callout.weight(.semibold))
+                            .monospacedDigit()
+                            .contentTransition(reduceMotion ? .identity : .numericText())
 
-                    if !category.items.isEmpty {
-                        Text(String(localized: "\(category.selectedCount)/\(category.items.count) items"))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        if !category.items.isEmpty {
+                            Text(String(localized: "\(category.selectedCount)/\(category.items.count) items"))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }

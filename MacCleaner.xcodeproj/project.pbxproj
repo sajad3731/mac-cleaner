@@ -32,6 +32,7 @@
 		AA0000010000000000000023 /* MenuBarDropInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000021 /* MenuBarDropInstaller.swift */; };
 		AA0000020000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000001 /* main.swift */; };
 		AA0000020000000000000002 /* MacCleanerShared in Frameworks */ = {isa = PBXBuildFile; productRef = EE0000010000000000000003 /* MacCleanerShared */; };
+		AA0000020000000000000003 /* HelperService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000005 /* HelperService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -95,6 +96,7 @@
 		BB0000020000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BB0000020000000000000003 /* MacCleanerHelper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MacCleanerHelper.entitlements; sourceTree = "<group>"; };
 		BB0000020000000000000004 /* com.sajad.MacCleaner.Helper.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = com.sajad.MacCleaner.Helper.plist; sourceTree = "<group>"; };
+		BB0000020000000000000005 /* HelperService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelperService.swift; sourceTree = "<group>"; };
 		BB0000030000000000000001 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		BB0000030000000000000002 /* Signing.example.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.example.xcconfig; sourceTree = "<group>"; };
 		CC0000010000000000000001 /* Mac Cleaner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Mac Cleaner.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -245,6 +247,7 @@
 			isa = PBXGroup;
 			children = (
 				BB0000020000000000000001 /* main.swift */,
+				BB0000020000000000000005 /* HelperService.swift */,
 				BB0000020000000000000002 /* Info.plist */,
 				BB0000020000000000000003 /* MacCleanerHelper.entitlements */,
 				BB0000020000000000000004 /* com.sajad.MacCleaner.Helper.plist */,
@@ -381,6 +384,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000020000000000000001 /* main.swift in Sources */,
+				AA0000020000000000000003 /* HelperService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

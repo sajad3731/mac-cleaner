@@ -2,7 +2,11 @@ import Foundation
 import MacCleanerShared
 
 public actor Cleaner {
-    public init() {}
+    private let helperClient: HelperClient
+
+    public init(helperClient: HelperClient = HelperClient()) {
+        self.helperClient = helperClient
+    }
 
     public func clean(
         items: [CleanupItem],
@@ -18,10 +22,15 @@ public actor Cleaner {
         )
 
         let policy = PathPolicy(homeDirectory: environment.homeDirectory)
-        var allowedRoots = policy.userAllowedCleanupRoots
+        var userAllowedRoots = policy.userAllowedCleanupRoots
         if let tempCacheRoot = environment.darwinUserCacheDirectory {
-            allowedRoots.append(tempCacheRoot)
+            userAllowedRoots.append(tempCacheRoot)
         }
+        let systemAllowedRoots = [
+            "\(environment.systemLibraryDirectory)/Caches",
+            "\(environment.systemLibraryDirectory)/Logs",
+            environment.privateVarLogDirectory
+        ]
 
         var freedBytes: Int64 = 0
         var cleanedCount = 0
@@ -61,9 +70,68 @@ public actor Cleaner {
 
             case .permanentDelete, .permanentDeleteContents, .emptyTrash:
                 let contentsOnly = item.action == .permanentDeleteContents
+
+                if item.categoryID.isSystemLevel {
+                    let opResults: [HelperOperationItemResult]
+                    if dryRun {
+                        let context: PathValidationContext = contentsOnly
+                            ? .directoryContents(allowedRoots: systemAllowedRoots)
+                            : .cleanupOrLeftover(allowedRoots: systemAllowedRoots)
+                        opResults = SafeFileOps.deleteSafely(
+                            path: item.path,
+                            contentsOnly: contentsOnly,
+                            policy: policy,
+                            context: context,
+                            dryRun: true
+                        )
+                    } else {
+                        do {
+                            if contentsOnly {
+                                opResults = try await helperClient.removeContents(
+                                    ofAllowlistedDirectory: item.path,
+                                    dryRun: false
+                                )
+                            } else {
+                                opResults = try await helperClient.removeItems(
+                                    paths: [item.path],
+                                    dryRun: false
+                                )
+                            }
+                        } catch {
+                            let reason = error.localizedDescription
+                            await logger.log(action: "SKIPPED", path: item.path, reason: reason)
+                            skippedItems.append(CleanupSkippedItem(path: item.path, reason: reason))
+                            continue
+                        }
+                    }
+
+                    for opResult in opResults {
+                        switch opResult.status {
+                        case .deleted, .dryRun:
+                            await logger.log(
+                                action: "DELETED_SYSTEM",
+                                path: opResult.path,
+                                bytes: opResult.bytesAffected,
+                                reason: opResult.reason
+                            )
+                            freedBytes += opResult.bytesAffected
+                            cleanedCount += 1
+                        case .trashed:
+                            await logger.log(action: "TRASHED", path: opResult.path, bytes: opResult.bytesAffected)
+                            freedBytes += opResult.bytesAffected
+                            cleanedCount += 1
+                        case .skipped:
+                            let reason = opResult.reason ?? "Skipped"
+                            await logger.log(action: "SKIPPED", path: opResult.path, reason: reason)
+                            skippedItems.append(CleanupSkippedItem(path: opResult.path, reason: reason))
+                        }
+                    }
+                    continue
+                }
+
                 let context: PathValidationContext = contentsOnly
-                    ? .directoryContents(allowedRoots: allowedRoots)
-                    : .cleanupOrLeftover(allowedRoots: allowedRoots)
+                    ? .directoryContents(allowedRoots: userAllowedRoots)
+                    : .cleanupOrLeftover(allowedRoots: userAllowedRoots)
 
                 let opResults = SafeFileOps.deleteSafely(
                     path: item.path,

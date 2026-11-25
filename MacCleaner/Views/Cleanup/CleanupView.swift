@@ -200,6 +200,14 @@ struct CleanupView: View {
                         },
                         onToggleItem: { itemID, isSelected in
                             viewModel.toggleItem(categoryID: category.id, itemID: itemID, isSelected: isSelected)
+                        },
+                        onUnlockHelper: {
+                            Task {
+                                await appState.performHelperAction()
+                                if appState.helperStatus == .installed {
+                                    viewModel.startScan(appState: appState)
+                                }
+                            }
                         }
                     )
                 }

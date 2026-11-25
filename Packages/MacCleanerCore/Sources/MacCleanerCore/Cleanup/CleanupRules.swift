@@ -128,6 +128,8 @@ public struct LiveSimctlProvider: SimctlProviding {
 
 public struct CleanupEnvironment: Sendable {
     public let homeDirectory: String
+    public let systemLibraryDirectory: String
+    public let privateVarLogDirectory: String
     public let darwinUserCacheDirectory: String?
     public let scanMountedVolumeTrashes: Bool
     public let uid: UInt32
@@ -142,6 +144,8 @@ public struct CleanupEnvironment: Sendable {
 
     public init(
         homeDirectory: String = NSHomeDirectory(),
+        systemLibraryDirectory: String = "/Library",
+        privateVarLogDirectory: String = "/private/var/log",
         darwinUserCacheDirectory: String? = PathPolicy.darwinUserCacheDirectory(),
         scanMountedVolumeTrashes: Bool = true,
         uid: UInt32 = getuid(),
@@ -155,6 +159,8 @@ public struct CleanupEnvironment: Sendable {
         environmentVariables: [String: String] = ProcessInfo.processInfo.environment
     ) {
         self.homeDirectory = PathPolicy.cleanLexicalPath(homeDirectory)
+        self.systemLibraryDirectory = PathPolicy.cleanLexicalPath(systemLibraryDirectory)
+        self.privateVarLogDirectory = PathPolicy.cleanLexicalPath(privateVarLogDirectory)
         self.darwinUserCacheDirectory = darwinUserCacheDirectory.map(PathPolicy.cleanLexicalPath)
         self.scanMountedVolumeTrashes = scanMountedVolumeTrashes
         self.uid = uid
@@ -196,8 +202,10 @@ public enum CleanupRuleEvaluator {
             return scanOldInstallers(env: env, policy: policy, allowedRoots: allowedRoots)
         case .trash:
             return scanTrash(env: env, policy: policy, allowedRoots: allowedRoots)
-        case .systemCaches, .systemLogs:
-            return scanSystemCategoryPlaceholder(categoryID: categoryID, env: env)
+        case .systemCaches:
+            return scanSystemCaches(env: env, policy: policy)
+        case .systemLogs:
+            return scanSystemLogs(env: env, policy: policy)
         }
     }
 
@@ -811,15 +819,23 @@ public enum CleanupRuleEvaluator {
         return CleanupCategoryResult(id: .trash, items: items)
     }
 
-    // MARK: - System Placeholder (Wired to Helper in Milestone 4)
+    // MARK: - System Caches & Logs (via Privileged Helper)
 
-    private static func scanSystemCategoryPlaceholder(
+    private static func systemAllowedRoots(for env: CleanupEnvironment) -> [String] {
+        [
+            "\(env.systemLibraryDirectory)/Caches",
+            "\(env.systemLibraryDirectory)/Logs",
+            env.privateVarLogDirectory
+        ]
+    }
+
+    private static func systemLockedResultIfNeeded(
         categoryID: CleanupCategoryID,
         env: CleanupEnvironment
-    ) -> CleanupCategoryResult {
+    ) -> CleanupCategoryResult? {
         switch env.helperStatus {
         case .installed:
-            return CleanupCategoryResult(id: categoryID, accessState: .accessible, items: [])
+            return nil
         case .requiresApproval:
             return CleanupCategoryResult(
                 id: categoryID,
@@ -829,7 +845,7 @@ public enum CleanupRuleEvaluator {
         case .notInstalled:
             return CleanupCategoryResult(
                 id: categoryID,
-                accessState: .requiresPrivilegedHelper(reason: "System helper not installed yet."),
+                accessState: .requiresPrivilegedHelper(reason: "Install the system helper to clean system-level items."),
                 items: []
             )
         case .unavailableNoSigningIdentity:
@@ -839,6 +855,180 @@ public enum CleanupRuleEvaluator {
                 items: []
             )
         }
+    }
+
+    private static func scanSystemCaches(
+        env: CleanupEnvironment,
+        policy: PathPolicy
+    ) -> CleanupCategoryResult {
+        if let locked = systemLockedResultIfNeeded(categoryID: .systemCaches, env: env) {
+            return locked
+        }
+
+        let sysCachesRoot = "\(env.systemLibraryDirectory)/Caches"
+        let allowedRoots = systemAllowedRoots(for: env)
+        guard let children = listDirectChildren(of: sysCachesRoot) else {
+            return CleanupCategoryResult(id: .systemCaches, items: [])
+        }
+
+        var items: [CleanupItem] = []
+        for childURL in children {
+            if Task.isCancelled { break }
+            let path = childURL.path
+            let name = childURL.lastPathComponent
+            if isExcluded(path: path, bundleID: name, exclusions: env.settings.exclusions) {
+                continue
+            }
+            guard !isSymbolicLink(atPath: path),
+                  (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
+                continue
+            }
+
+            let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
+            guard size > 0 else { continue }
+            items.append(
+                CleanupItem(
+                    categoryID: .systemCaches,
+                    displayName: name,
+                    path: path,
+                    sizeBytes: size,
+                    modifiedDate: SafeFileOps.modificationDate(at: childURL),
+                    action: isDirectory(atPath: path) ? .permanentDeleteContents : .permanentDelete,
+                    bundleIdentifier: name,
+                    isSelected: CleanupCategoryID.systemCaches.defaultChecked
+                )
+            )
+        }
+
+        items.sort { $0.sizeBytes > $1.sizeBytes }
+        return CleanupCategoryResult(id: .systemCaches, items: items)
+    }
+
+    private static func scanSystemLogs(
+        env: CleanupEnvironment,
+        policy: PathPolicy
+    ) -> CleanupCategoryResult {
+        if let locked = systemLockedResultIfNeeded(categoryID: .systemLogs, env: env) {
+            return locked
+        }
+
+        let sysLogsRoot = "\(env.systemLibraryDirectory)/Logs"
+        let allowedRoots = systemAllowedRoots(for: env)
+        let cutoff = env.now.addingTimeInterval(-Double(env.settings.logAgeThresholdDays) * 86_400)
+        var items: [CleanupItem] = []
+
+        // 1. /Library/Logs/* older than threshold (excluding DiagnosticReports)
+        if let children = listDirectChildren(of: sysLogsRoot) {
+            for childURL in children {
+                if Task.isCancelled { break }
+                let path = childURL.path
+                let name = childURL.lastPathComponent
+                if name == "DiagnosticReports" { continue }
+                if isExcluded(path: path, bundleID: name, exclusions: env.settings.exclusions) { continue }
+                guard !isSymbolicLink(atPath: path),
+                      (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
+                    continue
+                }
+                guard let modDate = SafeFileOps.modificationDate(at: childURL), modDate < cutoff else { continue }
+                let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
+                guard size > 0 else { continue }
+                items.append(
+                    CleanupItem(
+                        categoryID: .systemLogs,
+                        displayName: name,
+                        path: path,
+                        sizeBytes: size,
+                        modifiedDate: modDate,
+                        action: .permanentDelete,
+                        isSelected: CleanupCategoryID.systemLogs.defaultChecked
+                    )
+                )
+            }
+        }
+
+        // 2. /Library/Logs/DiagnosticReports/*
+        if let diagChildren = listDirectChildren(of: "\(sysLogsRoot)/DiagnosticReports") {
+            for childURL in diagChildren {
+                if Task.isCancelled { break }
+                let path = childURL.path
+                if isExcluded(path: path, bundleID: nil, exclusions: env.settings.exclusions) { continue }
+                guard !isSymbolicLink(atPath: path),
+                      (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
+                    continue
+                }
+                let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
+                guard size > 0 else { continue }
+                items.append(
+                    CleanupItem(
+                        categoryID: .systemLogs,
+                        displayName: "DiagnosticReports/\(childURL.lastPathComponent)",
+                        path: path,
+                        sizeBytes: size,
+                        modifiedDate: SafeFileOps.modificationDate(at: childURL),
+                        action: .permanentDelete,
+                        isSelected: CleanupCategoryID.systemLogs.defaultChecked
+                    )
+                )
+            }
+        }
+
+        // 3. Rotated logs /private/var/log/*.gz and *.bz2
+        if let varLogChildren = listDirectChildren(of: env.privateVarLogDirectory) {
+            for childURL in varLogChildren {
+                if Task.isCancelled { break }
+                let path = childURL.path
+                let ext = childURL.pathExtension.lowercased()
+                guard ext == "gz" || ext == "bz2" else { continue }
+                if isExcluded(path: path, bundleID: nil, exclusions: env.settings.exclusions) { continue }
+                guard !isSymbolicLink(atPath: path),
+                      (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
+                    continue
+                }
+                let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
+                guard size > 0 else { continue }
+                items.append(
+                    CleanupItem(
+                        categoryID: .systemLogs,
+                        displayName: childURL.lastPathComponent,
+                        path: path,
+                        sizeBytes: size,
+                        modifiedDate: SafeFileOps.modificationDate(at: childURL),
+                        action: .permanentDelete,
+                        isSelected: CleanupCategoryID.systemLogs.defaultChecked
+                    )
+                )
+            }
+        }
+
+        // 4. /private/var/log/asl/*.asl
+        if let aslChildren = listDirectChildren(of: "\(env.privateVarLogDirectory)/asl") {
+            for childURL in aslChildren {
+                if Task.isCancelled { break }
+                let path = childURL.path
+                guard childURL.pathExtension.lowercased() == "asl" else { continue }
+                if isExcluded(path: path, bundleID: nil, exclusions: env.settings.exclusions) { continue }
+                guard !isSymbolicLink(atPath: path),
+                      (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
+                    continue
+                }
+                let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
+                guard size > 0 else { continue }
+                items.append(
+                    CleanupItem(
+                        categoryID: .systemLogs,
+                        displayName: "asl/\(childURL.lastPathComponent)",
+                        path: path,
+                        sizeBytes: size,
+                        modifiedDate: SafeFileOps.modificationDate(at: childURL),
+                        action: .permanentDelete,
+                        isSelected: CleanupCategoryID.systemLogs.defaultChecked
+                    )
+                )
+            }
+        }
+
+        items.sort { $0.sizeBytes > $1.sizeBytes }
+        return CleanupCategoryResult(id: .systemLogs, items: items)
     }
 
     // MARK: - Helpers

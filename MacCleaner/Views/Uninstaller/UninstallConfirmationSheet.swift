@@ -44,12 +44,17 @@ struct UninstallConfirmationSheet: View {
                     .font(.callout)
 
                 if viewModel.hasSelectedRootItems && helperStatus != .installed {
-                    Label(
-                        String(localized: "Root-owned leftovers and package receipts require an active signed helper and will be skipped unless installed."),
-                        systemImage: "lock.fill"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        Label(
+                            helperStatus == .unavailableNoSigningIdentity
+                                ? String(localized: "Root-owned leftovers and package receipts require a signed Apple Developer build and will be skipped.")
+                                : String(localized: "Root-owned leftovers and package receipts require the system helper."),
+                            systemImage: "lock.fill"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        Spacer()
+                    }
                 }
 
                 Divider()
