@@ -426,8 +426,10 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = MacCleaner/Resources/MacCleaner.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
+				EXECUTABLE_NAME = MacCleaner;
 				INFOPLIST_FILE = MacCleaner/Resources/Info.plist;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sajad.MacCleaner;
+				PRODUCT_MODULE_NAME = MacCleaner;
 				PRODUCT_NAME = "Mac Cleaner";
 			};
 			name = Debug;
@@ -438,8 +440,10 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = MacCleaner/Resources/MacCleaner.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
+				EXECUTABLE_NAME = MacCleaner;
 				INFOPLIST_FILE = MacCleaner/Resources/Info.plist;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sajad.MacCleaner;
+				PRODUCT_MODULE_NAME = MacCleaner;
 				PRODUCT_NAME = "Mac Cleaner";
 			};
 			name = Release;

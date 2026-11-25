@@ -1,6 +1,7 @@
 // Base build configuration for Mac Cleaner.
 // Copy Signing.example.xcconfig to Signing.xcconfig (uncommitted) to configure an Apple Developer team and signing identity.
 
+SDKROOT = macosx
 MACOSX_DEPLOYMENT_TARGET = 26.0
 ARCHS = arm64 x86_64
 ONLY_ACTIVE_ARCH = NO
