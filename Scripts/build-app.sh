@@ -43,6 +43,7 @@ else
 fi
 
 cp "${ROOT_DIR}/MacCleaner/Resources/Info.plist" "${CONTENTS_DIR}/Info.plist"
+cp "${ROOT_DIR}/MacCleaner/Resources/AppIcon.icns" "${RESOURCES_DIR}/AppIcon.icns"
 cp "${ROOT_DIR}/MacCleanerHelper/com.sajad.MacCleaner.Helper.plist" "${LAUNCHDAEMONS_DIR}/com.sajad.MacCleaner.Helper.plist"
 printf 'APPL????' > "${CONTENTS_DIR}/PkgInfo"
 
@@ -83,6 +84,8 @@ codesign --force --options runtime \
     --entitlements "${ROOT_DIR}/MacCleaner/Resources/MacCleaner.entitlements" \
     --sign "${SIGNING_IDENTITY}" \
     "${APP_BUNDLE}"
+
+codesign --verify --deep --strict "${APP_BUNDLE}"
 
 echo "==> Built: ${APP_BUNDLE}"
 lipo -info "${MACOS_DIR}/MacCleaner"

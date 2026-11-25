@@ -8,6 +8,10 @@
     <string>Mac Cleaner</string>
     <key>CFBundleExecutable</key>
     <string>MacCleaner</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIconName</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.sajad.MacCleaner</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -24,6 +28,8 @@
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026 Sajad Mahdian. All rights reserved.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>CFBundleDocumentTypes</key>

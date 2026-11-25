@@ -20,7 +20,9 @@ let package = Package(
             exclude: [
                 "Resources/Info.plist",
                 "Resources/MacCleaner.entitlements",
-                "Resources/Localizable.xcstrings"
+                "Resources/Localizable.xcstrings",
+                "Resources/Assets.xcassets",
+                "Resources/AppIcon.icns"
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
