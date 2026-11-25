@@ -22,7 +22,10 @@ public final class AppState {
     public let isDryRun: Bool
     public let settings: AppSettingsStore
     public let helperClient: HelperClient
+    public let cleanupViewModel = CleanupViewModel()
 
+    public var hasFullDiskAccess: Bool
+    public var showFDAOnboardingSheet = false
     public var helperStatus: HelperStatus
     public var launchAtLoginEnabled: Bool
     public var helperErrorMessage: String?
@@ -43,6 +46,7 @@ public final class AppState {
         self.helperClient = helperClient
         self.isDryRun = DryRunConfig.isEnabled()
         self.diskCapacity = DiskSpaceService.startupVolumeCapacity()
+        self.hasFullDiskAccess = PermissionsService.hasFullDiskAccess()
         self.helperStatus = helperClient.currentStatus()
         self.launchAtLoginEnabled = PermissionsService.isLaunchAtLoginEnabled()
 
@@ -50,10 +54,14 @@ public final class AppState {
             self.lastScanDate = stats.date
             self.lastScanJunkBytes = stats.bytes
         }
+        if !self.hasFullDiskAccess && !resolvedSettings.didShowFDAOnboarding {
+            self.showFDAOnboardingSheet = true
+        }
     }
 
     public func refreshSystemState() {
         diskCapacity = DiskSpaceService.startupVolumeCapacity()
+        hasFullDiskAccess = PermissionsService.hasFullDiskAccess()
         helperStatus = helperClient.currentStatus()
         launchAtLoginEnabled = PermissionsService.isLaunchAtLoginEnabled()
     }
@@ -114,14 +122,19 @@ public final class AppState {
     public func triggerScanOrRefresh() {
         switch selectedSection {
         case .cleanup:
-            pendingCleanupScan = true
+            cleanupViewModel.startScan(appState: self)
         case .uninstaller:
             pendingUninstallerRefresh = true
         }
     }
 
     public func triggerPrimaryDestructiveAction() {
-        pendingCleanOrUninstallTrigger = true
+        switch selectedSection {
+        case .cleanup:
+            cleanupViewModel.requestCleanConfirmation()
+        case .uninstaller:
+            pendingCleanOrUninstallTrigger = true
+        }
     }
 
     public func handleDroppedFileURLs(_ urls: [URL], openWindow: OpenWindowAction? = nil) {

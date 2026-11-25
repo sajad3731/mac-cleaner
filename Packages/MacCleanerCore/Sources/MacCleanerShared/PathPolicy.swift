@@ -166,16 +166,17 @@ public struct PathPolicy: Sendable {
             allowExactRootMatch = false
         }
 
-        guard isPath(cleanPath, withinAnyOf: allowedRoots, allowExactMatch: allowExactRootMatch) else {
+        let resolvedRoots = allowedRoots.map { resolvePathForContainmentCheck($0) }
+
+        let lexicallyAllowed = isPath(cleanPath, withinAnyOf: allowedRoots, allowExactMatch: allowExactRootMatch)
+            || isPath(cleanPath, withinAnyOf: resolvedRoots, allowExactMatch: allowExactRootMatch)
+        guard lexicallyAllowed else {
             throw PathValidationError.outsideAllowedRoots
         }
 
         let resolvedTarget = resolvePathForContainmentCheck(cleanPath)
         try checkHardcodedDenyList(resolvedTarget, context: context)
 
-        // Resolve allowed roots via realpath / deepest existing ancestor so /var vs /private/var
-        // and /tmp vs /private/tmp match consistently regardless of whether the target exists yet.
-        let resolvedRoots = allowedRoots.map { resolvePathForContainmentCheck($0) }
         guard isPath(resolvedTarget, withinAnyOf: resolvedRoots, allowExactMatch: allowExactRootMatch) else {
             throw PathValidationError.symlinkEscapesRoot
         }
@@ -280,14 +281,23 @@ public struct PathPolicy: Sendable {
                 throw PathValidationError.deniedPath("Time Machine")
             }
             if lower.hasSuffix(".app") {
+                let prefixPath = Self.cleanLexicalPath(NSString.path(withComponents: Array(components.prefix(index + 1))))
+                let nextComponent = index + 1 < components.count ? components[index + 1] : nil
+                guard isApplicationBundlePath(prefixPath, nextComponent: nextComponent) else {
+                    continue
+                }
                 let isLastComponent = index == components.count - 1
+                if !isLastComponent {
+                    throw PathValidationError.insideApplicationBundle
+                }
+                let isInTrash = components.contains(".Trash") || components.contains(".Trashes")
                 switch context {
                 case .applicationBundle:
-                    if !isLastComponent {
+                    break
+                case .cleanupOrLeftover, .directoryContents:
+                    if !isInTrash {
                         throw PathValidationError.insideApplicationBundle
                     }
-                case .cleanupOrLeftover, .directoryContents:
-                    throw PathValidationError.insideApplicationBundle
                 }
             }
         }
@@ -313,19 +323,46 @@ public struct PathPolicy: Sendable {
         return false
     }
 
+    private func isApplicationBundlePath(_ bundlePath: String, nextComponent: String?) -> Bool {
+        if nextComponent == "Contents" {
+            return true
+        }
+        if FileManager.default.fileExists(atPath: "\(bundlePath)/Contents/Info.plist")
+            || FileManager.default.fileExists(atPath: "\(bundlePath)/Contents") {
+            return true
+        }
+        let resolvedHome = resolveRealPathIfPossible(homeDirectory) ?? homeDirectory
+        let appRoots = ["/Applications", "\(homeDirectory)/Applications", "\(resolvedHome)/Applications"]
+        return isPath(bundlePath, withinAnyOf: appRoots, allowExactMatch: false)
+    }
+
     private func resolvePathForContainmentCheck(_ cleanPath: String) -> String {
         if let real = resolveRealPathIfPossible(cleanPath) {
             return real
         }
-        // Walk up to deepest existing ancestor and resolve it via realpath.
+        // Walk up to deepest existing ancestor (including dangling symlinks via lstat) and resolve.
         var current = cleanPath
         var trailingComponents: [String] = []
-        while current != "/" && !FileManager.default.fileExists(atPath: current) {
+        var st = stat()
+        while current != "/" && lstat(current, &st) != 0 {
             let last = (current as NSString).lastPathComponent
             trailingComponents.insert(last, at: 0)
             current = (current as NSString).deletingLastPathComponent
         }
-        let baseResolved = resolveRealPathIfPossible(current) ?? current
+        let baseResolved: String
+        if let real = resolveRealPathIfPossible(current) {
+            baseResolved = real
+        } else if (st.st_mode & S_IFMT) == S_IFLNK,
+                  let linkDest = try? FileManager.default.destinationOfSymbolicLink(atPath: current) {
+            let parent = (current as NSString).deletingLastPathComponent
+            let resolvedParent = resolveRealPathIfPossible(parent) ?? parent
+            let combined = linkDest.hasPrefix("/")
+                ? linkDest
+                : (resolvedParent as NSString).appendingPathComponent(linkDest)
+            baseResolved = Self.lexicallyResolveRelativeSegments(combined)
+        } else {
+            baseResolved = current
+        }
         var result = baseResolved
         for component in trailingComponents {
             result = (result as NSString).appendingPathComponent(component)

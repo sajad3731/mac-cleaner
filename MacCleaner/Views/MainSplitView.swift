@@ -42,6 +42,9 @@ struct MainSplitView: View {
                 }
             }
         }
+        .sheet(isPresented: $appState.showFDAOnboardingSheet) {
+            FullDiskAccessSheet(appState: appState)
+        }
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             loadFileURLs(from: providers)
         }
