@@ -138,7 +138,8 @@ public struct AppInventory: Sendable {
             isAppStoreApp: isMAS,
             teamIdentifier: signing.teamID,
             entitlementTeamIdentifier: signing.entitlementTeamID,
-            applicationGroups: signing.applicationGroups
+            applicationGroups: signing.applicationGroups,
+            requiresAdminToRemove: SafeFileOps.requiresPrivilegeToMove(atPath: bundleURL.path)
         )
     }
 

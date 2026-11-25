@@ -12,13 +12,13 @@ struct UninstallResultView: View {
             Spacer()
 
             VStack(spacing: 18) {
-                Image(systemName: report.isDryRun ? "eye.circle.fill" : "trash.circle.fill")
+                Image(systemName: headerSymbol)
                     .font(.system(size: 48))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(report.failedItems.isEmpty || report.isDryRun ? Color.accentColor : Color.orange)
                     .accessibilityHidden(true)
 
                 VStack(spacing: 6) {
-                    Text(report.isDryRun ? String(localized: "Dry Run Complete") : String(localized: "Moved to Trash"))
+                    Text(headerTitle)
                         .font(.title2.weight(.semibold))
 
                     Text(
@@ -30,13 +30,21 @@ struct UninstallResultView: View {
                     .foregroundStyle(.secondary)
                     .contentTransition(reduceMotion ? .identity : .numericText())
 
-                    Text(
-                        String(
-                            localized: "\(report.succeededItems.count) items processed, \(report.failedItems.count) skipped or failed"
+                    Text(summaryLine)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+
+                    if !report.isDryRun && !report.appsStillInstalled.isEmpty {
+                        Label(
+                            String(
+                                localized: "Still installed: \(report.appsStillInstalled.map(\.displayName).joined(separator: ", ")). See the reasons below."
+                            ),
+                            systemImage: "exclamationmark.triangle.fill"
                         )
-                    )
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
 
                 ScrollView {
@@ -61,6 +69,13 @@ struct UninstallResultView: View {
                                             .help(item.path)
                                     }
                                     Spacer(minLength: 8)
+                                    if let statusText = statusLabel(item.status) {
+                                        Text(statusText)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                            .fixedSize(horizontal: true, vertical: false)
+                                    }
                                     if item.bytesAffected > 0 {
                                         Text(item.bytesAffected.formatted(.byteCount(style: .file)))
                                             .font(.caption2.monospacedDigit())
@@ -139,6 +154,50 @@ struct UninstallResultView: View {
             .padding(.bottom, 20)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var headerSymbol: String {
+        if report.isDryRun { return "eye.circle.fill" }
+        if report.failedItems.isEmpty { return "trash.circle.fill" }
+        return report.succeededItems.isEmpty ? "xmark.octagon.fill" : "exclamationmark.triangle.fill"
+    }
+
+    private var headerTitle: String {
+        if report.isDryRun { return String(localized: "Dry Run Complete") }
+        if report.failedItems.isEmpty { return String(localized: "Moved to Trash") }
+        if report.succeededItems.isEmpty { return String(localized: "Nothing Was Removed") }
+        return String(localized: "Partially Uninstalled")
+    }
+
+    private var summaryLine: String {
+        var parts: [String] = []
+        let moved = report.movedItemCount
+        parts.append(
+            report.isDryRun
+                ? String(localized: "\(moved) items would be moved to Trash")
+                : String(localized: "\(moved) items moved to Trash")
+        )
+        if report.stoppedCount > 0 {
+            parts.append(
+                report.isDryRun
+                    ? String(localized: "\(report.stoppedCount) background jobs would be stopped")
+                    : String(localized: "\(report.stoppedCount) background jobs stopped")
+            )
+        }
+        if report.forgottenReceiptCount > 0 {
+            parts.append(String(localized: "\(report.forgottenReceiptCount) package receipts"))
+        }
+        parts.append(String(localized: "\(report.failedItems.count) failed"))
+        return parts.joined(separator: " · ")
+    }
+
+    private func statusLabel(_ status: UninstallOutcomeItem.Status) -> String? {
+        switch status {
+        case .bootedOut: return String(localized: "Stopped")
+        case .terminated: return String(localized: "Quit")
+        case .forgotten: return String(localized: "Forgotten")
+        case .trashed, .dryRun, .failed: return nil
+        }
     }
 
     private func abbreviatedPath(_ path: String) -> String {

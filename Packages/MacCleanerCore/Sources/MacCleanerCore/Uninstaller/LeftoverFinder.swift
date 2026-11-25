@@ -38,15 +38,33 @@ public struct LeftoverFinder: Sendable {
     public let homeDirectory: String
     public let systemLibraryDirectory: String
     public let packageReceiptProvider: any PackageReceiptProviding
+    /// Folders scanned for companion bundles from the same developer.
+    public let applicationDirectories: [String]
+    /// Machine-wide vendor data roots (`/Users/Shared`).
+    public let sharedDirectories: [String]
 
+    /// - Parameters:
+    ///   - applicationDirectories: defaults to `/Applications`, `/Applications/Utilities` and
+    ///     `~/Applications` for the real `/Library`, and to none for a test fixture library.
+    ///   - sharedDirectories: defaults to `/Users/Shared` for the real `/Library`, none otherwise.
     public init(
         homeDirectory: String = NSHomeDirectory(),
         systemLibraryDirectory: String = "/Library",
-        packageReceiptProvider: any PackageReceiptProviding = LivePackageReceiptProvider()
+        packageReceiptProvider: any PackageReceiptProviding = LivePackageReceiptProvider(),
+        applicationDirectories: [String]? = nil,
+        sharedDirectories: [String]? = nil
     ) {
-        self.homeDirectory = PathPolicy.cleanLexicalPath(homeDirectory)
-        self.systemLibraryDirectory = PathPolicy.cleanLexicalPath(systemLibraryDirectory)
+        let home = PathPolicy.cleanLexicalPath(homeDirectory)
+        let sysLib = PathPolicy.cleanLexicalPath(systemLibraryDirectory)
+        self.homeDirectory = home
+        self.systemLibraryDirectory = sysLib
         self.packageReceiptProvider = packageReceiptProvider
+        let isRealLibrary = sysLib == "/Library"
+        self.applicationDirectories = (applicationDirectories
+            ?? (isRealLibrary ? ["/Applications", "/Applications/Utilities", "\(home)/Applications"] : []))
+            .map(PathPolicy.cleanLexicalPath)
+        self.sharedDirectories = (sharedDirectories ?? (isRealLibrary ? PathPolicy.sharedVendorRoots : []))
+            .map(PathPolicy.cleanLexicalPath)
     }
 
     public func findLeftovers(
@@ -354,6 +372,16 @@ public struct LeftoverFinder: Sendable {
             }
         }
 
+        appendRelatedVendorItems(
+            for: app,
+            allInstalledApps: allInstalledApps,
+            policy: policy,
+            allowedUserRoots: allowedUserRoots,
+            allowedSystemRoots: allowedSystemRoots,
+            items: &items,
+            seenIDs: &seenIDs
+        )
+
         return items.sorted {
             if $0.confidence != $1.confidence {
                 return $0.confidence > $1.confidence
@@ -377,7 +405,7 @@ public struct LeftoverFinder: Sendable {
         ]
     }
 
-    private func makeFileLeftover(
+    func makeFileLeftover(
         appID: String,
         category: LeftoverCategory,
         kind: LeftoverKind,
@@ -385,11 +413,13 @@ public struct LeftoverFinder: Sendable {
         requiresHelper: Bool,
         path: String,
         policy: PathPolicy,
-        allowedRoots: [String]
+        allowedRoots: [String],
+        context: PathValidationContext? = nil
     ) -> LeftoverItem? {
         guard FileManager.default.fileExists(atPath: path) else { return nil }
         guard !isSymbolicLink(atPath: path) else { return nil }
-        guard (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
+        let validationContext = context ?? .cleanupOrLeftover(allowedRoots: allowedRoots)
+        guard (try? policy.validate(path: path, context: validationContext)) != nil else {
             return nil
         }
 
@@ -399,7 +429,8 @@ public struct LeftoverFinder: Sendable {
             category: category,
             kind: kind,
             confidence: confidence,
-            requiresHelper: requiresHelper,
+            // Root-owned items anywhere (also in the home folder) need administrator rights.
+            requiresHelper: requiresHelper || SafeFileOps.requiresPrivilegeToMove(atPath: path),
             displayName: (path as NSString).lastPathComponent,
             path: path,
             sizeBytes: size,
@@ -407,7 +438,7 @@ public struct LeftoverFinder: Sendable {
         )
     }
 
-    private func matchesFullIdentifierToken(_ filename: String, identifier: String) -> Bool {
+    func matchesFullIdentifierToken(_ filename: String, identifier: String) -> Bool {
         // Matches "<bundleID>.plist" or "<prefix>.<bundleID>.plist" or "<bundleID>.helper.plist",
         // never matching substrings shorter than the full bundle identifier.
         let base = filename.hasSuffix(".plist") ? String(filename.dropLast(6)) : filename
@@ -418,12 +449,15 @@ public struct LeftoverFinder: Sendable {
         return false
     }
 
-    private func listDirectChildren(of dirPath: String) -> [URL] {
-        let url = URL(filePath: dirPath, directoryHint: .isDirectory)
-        return (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: [])) ?? []
+    /// Children spelled under `dirPath` exactly as given. `contentsOfDirectory(at:)` would
+    /// resolve symlinked parents (`/tmp` to `/private/tmp`), so paths would stop matching their roots.
+    func listDirectChildren(of dirPath: String) -> [URL] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dirPath)) ?? []
+        let base = PathPolicy.cleanLexicalPath(dirPath)
+        return names.sorted().map { URL(filePath: "\(base)/\($0)") }
     }
 
-    private func isSymbolicLink(atPath path: String) -> Bool {
+    func isSymbolicLink(atPath path: String) -> Bool {
         var st = stat()
         guard lstat(path, &st) == 0 else { return false }
         return (st.st_mode & S_IFMT) == S_IFLNK

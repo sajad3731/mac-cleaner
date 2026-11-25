@@ -16,7 +16,7 @@ struct UninstallerView: View {
                     report: report,
                     reduceMotion: reduceMotion,
                     onDone: {
-                        viewModel.phase = .ready
+                        viewModel.finishResults()
                     }
                 )
             case .uninstalling:
@@ -179,6 +179,9 @@ struct UninstallerView: View {
                     reduceMotion: reduceMotion,
                     onToggleLeftover: { appID, leftoverID, isSelected in
                         viewModel.toggleLeftover(appID: appID, leftoverID: leftoverID, isSelected: isSelected)
+                    },
+                    onToggleApp: { app, isSelected in
+                        viewModel.toggleAppSelection(app, isSelected: isSelected)
                     }
                 )
                 .frame(minWidth: 280, idealWidth: 400, maxWidth: .infinity, maxHeight: .infinity)

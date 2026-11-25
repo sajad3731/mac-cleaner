@@ -21,6 +21,9 @@ public struct InstalledApp: Identifiable, Hashable, Sendable {
     public let teamIdentifier: String?
     public let entitlementTeamIdentifier: String?
     public let applicationGroups: [String]
+    /// True when the bundle cannot be moved by the current user (for example a root-owned
+    /// `/Applications` bundle) and needs one administrator authorization.
+    public let requiresAdminToRemove: Bool
 
     public init(
         name: String,
@@ -33,7 +36,8 @@ public struct InstalledApp: Identifiable, Hashable, Sendable {
         isAppStoreApp: Bool,
         teamIdentifier: String?,
         entitlementTeamIdentifier: String? = nil,
-        applicationGroups: [String] = []
+        applicationGroups: [String] = [],
+        requiresAdminToRemove: Bool = false
     ) {
         self.id = bundleURL.path
         self.name = name
@@ -47,6 +51,7 @@ public struct InstalledApp: Identifiable, Hashable, Sendable {
         self.teamIdentifier = teamIdentifier
         self.entitlementTeamIdentifier = entitlementTeamIdentifier
         self.applicationGroups = applicationGroups
+        self.requiresAdminToRemove = requiresAdminToRemove
     }
 }
 
@@ -66,6 +71,7 @@ public enum LeftoverCategory: String, CaseIterable, Identifiable, Sendable {
     case containers
     case logs
     case launchItems
+    case relatedVendorItems
     case packageReceipts
 
     public var id: String { rawValue }
@@ -78,6 +84,7 @@ public enum LeftoverCategory: String, CaseIterable, Identifiable, Sendable {
         case .containers: return "Containers"
         case .logs: return "Logs"
         case .launchItems: return "Launch Agents, Daemons & Helpers"
+        case .relatedVendorItems: return "Related Files from the Same Developer"
         case .packageReceipts: return "Package Receipts"
         }
     }
@@ -101,6 +108,11 @@ public enum LeftoverKind: String, Sendable {
     case systemLaunchDaemon
     case systemPrivilegedHelper
     case systemApplicationSupport
+    /// An `.app` or `.bundle` installed next to the app by the same developer
+    /// (for example a background agent or a companion utility).
+    case companionBundle
+    /// Vendor data stored under a different name (`Logi`, `Logitech.localized`, `/Users/Shared/<vendor>`).
+    case vendorData
     case packageReceipt
 }
 
@@ -150,11 +162,13 @@ public struct UninstallOutcomeItem: Identifiable, Sendable, Equatable {
         case launchAgent
         case launchDaemon
         case packageReceipt
+        case process
     }
 
     public enum Status: Sendable, Equatable {
         case trashed
         case bootedOut
+        case terminated
         case forgotten
         case dryRun
         case failed(reason: String)
@@ -207,5 +221,34 @@ public struct UninstallReport: Sendable, Equatable {
         self.totalBytesMoved = totalBytesMoved
         self.logFileURL = logFileURL
         self.isDryRun = isDryRun
+    }
+
+    /// Files and folders moved to the Trash (or that would be, in a dry run).
+    public var movedItemCount: Int {
+        succeededItems.count { item in
+            (item.kind == .appBundle || item.kind == .leftover)
+                && (item.status == .trashed || item.status == .dryRun)
+        }
+    }
+
+    /// Launch jobs booted out and background processes stopped.
+    public var stoppedCount: Int {
+        succeededItems.count { item in
+            item.status == .bootedOut || item.status == .terminated
+                || (item.status == .dryRun && (item.kind == .launchAgent || item.kind == .launchDaemon || item.kind == .process))
+        }
+    }
+
+    public var forgottenReceiptCount: Int {
+        succeededItems.count { $0.kind == .packageReceipt }
+    }
+
+    /// App bundles that were selected but are still on disk after the run.
+    public var appsStillInstalled: [UninstallOutcomeItem] {
+        failedItems.filter { $0.kind == .appBundle }
+    }
+
+    public var isPartialSuccess: Bool {
+        !failedItems.isEmpty && !succeededItems.isEmpty
     }
 }

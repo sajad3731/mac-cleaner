@@ -52,8 +52,8 @@ struct ReviewFixTests {
         try Data(repeating: 0x33, count: 2048).write(to: url)
     }
 
-    @Test("Failed app Trash move leaves leftovers and launch agents untouched")
-    func failedAppTrashKeepsLeftovers() async throws {
+    @Test("A failed app Trash move does not block the other selected items")
+    func failedAppTrashDoesNotBlockLeftovers() async throws {
         let base = makeTempBase("TrashFail")
         let home = base.appendingPathComponent("Home", isDirectory: true)
         let appsDir = home.appendingPathComponent("Applications", isDirectory: true)
@@ -82,13 +82,15 @@ struct ReviewFixTests {
             runtime: runtime
         )
 
-        #expect(runtime.recycled.count == 1)
-        #expect(runtime.recycled.first?.hasSuffix("/Home/Applications/Stuck.app") == true)
-        #expect(runtime.bootedOutAgents.isEmpty)
+        // Every selected item is attempted, each failure reported on its own.
+        #expect(runtime.recycled.count == 3)
+        #expect(runtime.recycled.contains { $0.hasSuffix("/Home/Applications/Stuck.app") })
+        #expect(runtime.bootedOutAgents.count == 1)
         #expect(report.uninstalledApps.isEmpty)
-        #expect(report.failedItems.count == 1)
-        #expect(FileManager.default.fileExists(atPath: cache.path))
-        #expect(FileManager.default.fileExists(atPath: agent.path))
+        #expect(report.failedItems.count == 3)
+        #expect(report.appsStillInstalled.map(\.displayName) == ["Stuck"])
+        #expect(report.failedItems.allSatisfy { $0.status == .failed(reason: "Permission denied") })
+        #expect(FileManager.default.fileExists(atPath: appURL.path))
     }
 
     @Test("External volumes are not cleanup roots; only their per-user Trash is")

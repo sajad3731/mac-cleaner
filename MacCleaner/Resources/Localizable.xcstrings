@@ -45,17 +45,6 @@
         }
       }
     },
-    "Applications and all checked user leftovers are moved to the Trash and can be recovered until you empty Trash." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Applications and all checked user leftovers are moved to the Trash and can be recovered until you empty Trash."
-          }
-        }
-      }
-    },
     "Approve Mac Cleaner in System Settings → Login Items." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -364,6 +353,17 @@
         }
       }
     },
+    "Forgotten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forgotten"
+          }
+        }
+      }
+    },
     "Full Disk Access" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -551,17 +551,6 @@
         }
       }
     },
-    "Managed by the privileged helper." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Managed by the privileged helper."
-          }
-        }
-      }
-    },
     "Move Apps to Trash" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -694,6 +683,17 @@
         }
       }
     },
+    "Nothing Was Removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing Was Removed"
+          }
+        }
+      }
+    },
     "OK" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -789,6 +789,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Optional permission for protected folders"
+          }
+        }
+      }
+    },
+    "Owned by the system. Removed by the privileged helper." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Owned by the system. Removed by the privileged helper."
+          }
+        }
+      }
+    },
+    "Owned by the system. You will be asked for an administrator password once." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Owned by the system. You will be asked for an administrator password once."
+          }
+        }
+      }
+    },
+    "Partially Uninstalled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partially Uninstalled"
           }
         }
       }
@@ -903,17 +936,6 @@
         }
       }
     },
-    "Requires the privileged helper to remove." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requires the privileged helper to remove."
-          }
-        }
-      }
-    },
     "Reveal Log in Finder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -936,28 +958,6 @@
         }
       }
     },
-    "Root-owned leftovers and package receipts require a signed Apple Developer build and will be skipped." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Root-owned leftovers and package receipts require a signed Apple Developer build and will be skipped."
-          }
-        }
-      }
-    },
-    "Root-owned leftovers and package receipts require the system helper." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Root-owned leftovers and package receipts require the system helper."
-          }
-        }
-      }
-    },
     "Run Simulation" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -976,6 +976,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Run a scan to inspect caches and logs"
+          }
+        }
+      }
+    },
+    "Running background services of these apps are stopped first. Applications and all checked items are then moved to the Trash and can be recovered until you empty it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running background services of these apps are stopped first. Applications and all checked items are then moved to the Trash and can be recovered until you empty it."
           }
         }
       }
@@ -1233,6 +1244,17 @@
         }
       }
     },
+    "Some items are owned by the system. macOS will ask for an administrator password once to stop their background services and move them to the Trash." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some items are owned by the system. macOS will ask for an administrator password once to stop their background services and move them to the Trash."
+          }
+        }
+      }
+    },
     "Sort" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1277,6 +1299,17 @@
         }
       }
     },
+    "Stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped"
+          }
+        }
+      }
+    },
     "System Cleanup Helper" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1284,6 +1317,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "System Cleanup Helper"
+          }
+        }
+      }
+    },
+    "The app is moved to the Trash. Uncheck to keep the app and deselect it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app is moved to the Trash. Uncheck to keep the app and deselect it."
           }
         }
       }

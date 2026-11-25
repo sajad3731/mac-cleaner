@@ -1,3 +1,4 @@
+import AppKit
 import MacCleanerCore
 import SwiftUI
 
@@ -7,6 +8,7 @@ struct LeftoverTreeView: View {
     let helperStatus: HelperStatus
     let reduceMotion: Bool
     let onToggleLeftover: (String, String, Bool) -> Void
+    let onToggleApp: (InstalledApp, Bool) -> Void
 
     @State private var collapsedCategories: Set<String> = []
 
@@ -31,17 +33,34 @@ struct LeftoverTreeView: View {
                 ForEach(selectedApps) { app in
                     let maybeLeftovers = leftoversByAppID[app.id]
                     Section {
-                        // App bundle row itself
-                        HStack(spacing: 10) {
-                            Image(systemName: "app.dashed")
-                                .foregroundStyle(.tint)
-                                .frame(width: 20)
+                        // App bundle row itself. Unchecking it deselects the whole app.
+                        HStack(spacing: 8) {
+                            Toggle(
+                                isOn: Binding(
+                                    get: { true },
+                                    set: { onToggleApp(app, $0) }
+                                )
+                            ) {
+                                EmptyView()
+                            }
+                            .toggleStyle(.checkbox)
+                            .accessibilityLabel(String(localized: "Select \(app.bundleURL.lastPathComponent)"))
+                            .help(String(localized: "The app is moved to the Trash. Uncheck to keep the app and deselect it."))
+
+                            Image(nsImage: NSWorkspace.shared.icon(forFile: app.bundleURL.path))
+                                .resizable()
+                                .frame(width: 18, height: 18)
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(app.bundleURL.lastPathComponent)
-                                    .font(.subheadline.weight(.medium))
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
+                                HStack(spacing: 6) {
+                                    Text(app.bundleURL.lastPathComponent)
+                                        .font(.subheadline.weight(.medium))
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                    if app.requiresAdminToRemove {
+                                        rootLabel
+                                    }
+                                }
                                 Text(abbreviatedPath(app.bundleURL.path))
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
@@ -155,14 +174,7 @@ struct LeftoverTreeView: View {
                         .truncationMode(.middle)
 
                     if item.requiresHelper {
-                        Label(String(localized: "Root"), systemImage: helperStatus == .installed ? "key" : "lock.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .help(
-                                helperStatus == .installed
-                                    ? String(localized: "Managed by the privileged helper.")
-                                    : String(localized: "Requires the privileged helper to remove.")
-                            )
+                        rootLabel
                     }
                 }
                 Text(abbreviatedPath(item.path))
@@ -187,6 +199,17 @@ struct LeftoverTreeView: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private var rootLabel: some View {
+        Label(String(localized: "Root"), systemImage: helperStatus == .installed ? "key" : "lock.fill")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .help(
+                helperStatus == .installed
+                    ? String(localized: "Owned by the system. Removed by the privileged helper.")
+                    : String(localized: "Owned by the system. You will be asked for an administrator password once.")
+            )
     }
 
     private func confidenceBadge(_ confidence: LeftoverConfidence) -> some View {

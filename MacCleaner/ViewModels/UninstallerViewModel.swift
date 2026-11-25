@@ -95,9 +95,11 @@ public final class UninstallerViewModel {
         return total
     }
 
+    /// True when the run needs administrator rights: a root-owned app bundle or a checked root-owned leftover.
     public var hasSelectedRootItems: Bool {
         selectedApps.contains { app in
-            (leftoversByAppID[app.id] ?? []).contains { $0.isSelected && $0.requiresHelper }
+            app.requiresAdminToRemove
+                || (leftoversByAppID[app.id] ?? []).contains { $0.isSelected && $0.requiresHelper }
         }
     }
 
@@ -210,18 +212,36 @@ public final class UninstallerViewModel {
                 }
 
                 if !dryRun {
-                    let removedIDs = Set(report.uninstalledApps.map(\.id))
-                    self.apps.removeAll { removedIDs.contains($0.id) }
-                    self.selectedAppIDs.subtract(removedIDs)
-                    for id in removedIDs {
-                        self.leftoversByAppID.removeValue(forKey: id)
-                    }
+                    self.reconcileWithDisk(after: plans.map(\.app))
                 }
                 appState.diskCapacity = DiskSpaceService.startupVolumeCapacity()
                 self.phase = .completed(report)
             } catch {
                 self.infoAlertMessage = error.localizedDescription
                 self.phase = .ready
+            }
+        }
+    }
+
+    /// Leaves the results screen and reloads the list from disk, so an app only shows up
+    /// again when its bundle really is still installed.
+    public func finishResults() {
+        phase = .ready
+        refreshInventory()
+    }
+
+    /// Drops apps whose bundle is gone and rescans leftovers of the ones still on disk,
+    /// based on the file system rather than on what the report claims.
+    private func reconcileWithDisk(after processedApps: [InstalledApp]) {
+        for app in processedApps {
+            if FileManager.default.fileExists(atPath: app.bundleURL.path) {
+                if selectedAppIDs.contains(app.id) {
+                    computeLeftovers(for: app)
+                }
+            } else {
+                apps.removeAll { $0.id == app.id }
+                selectedAppIDs.remove(app.id)
+                leftoversByAppID.removeValue(forKey: app.id)
             }
         }
     }

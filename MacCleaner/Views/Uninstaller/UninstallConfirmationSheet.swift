@@ -43,16 +43,14 @@ struct UninstallConfirmationSheet: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(String(localized: "Applications and all checked user leftovers are moved to the Trash and can be recovered until you empty Trash."))
+                Text(String(localized: "Running background services of these apps are stopped first. Applications and all checked items are then moved to the Trash and can be recovered until you empty it."))
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if viewModel.hasSelectedRootItems && helperStatus != .installed {
                     HStack(spacing: 8) {
                         Label(
-                            helperStatus == .unavailableNoSigningIdentity
-                                ? String(localized: "Root-owned leftovers and package receipts require a signed Apple Developer build and will be skipped.")
-                                : String(localized: "Root-owned leftovers and package receipts require the system helper."),
+                            String(localized: "Some items are owned by the system. macOS will ask for an administrator password once to stop their background services and move them to the Trash."),
                             systemImage: "lock.fill"
                         )
                         .font(.caption)

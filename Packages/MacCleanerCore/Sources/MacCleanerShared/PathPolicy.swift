@@ -66,6 +66,12 @@ public struct PathPolicy: Sendable {
         "/Library/Application Support"
     ]
 
+    /// Machine-wide vendor data outside `/Library` (for example `/Users/Shared/<vendor>`).
+    /// Only children are ever valid targets, never the root itself.
+    public static let sharedVendorRoots: [String] = [
+        "/Users/Shared"
+    ]
+
     public var userAllowedCleanupRoots: [String] {
         var roots = [
             "\(homeDirectory)/Library/Caches",
