@@ -1,7 +1,16 @@
 // Uncommitted local signing overrides.
 // Copy this file to Config/Signing.xcconfig and fill in your Apple Developer details.
 // Without Signing.xcconfig, builds default to ad-hoc signing (CODE_SIGN_IDENTITY = -).
+// Scripts/build-app.sh, package-dmg.sh, and notarize.sh read the last uncommented CODE_SIGN_IDENTITY line
+// (a name substring or the full SHA-1 hash from `security find-identity -v -p codesigning`).
+// Uncomment exactly one block.
 
+// Local development and privileged helper testing (Xcode manages the certificate and profile):
 // CODE_SIGN_STYLE = Automatic
 // DEVELOPMENT_TEAM = YOURTEAMID
 // CODE_SIGN_IDENTITY = Apple Development
+
+// Distribution outside the Mac App Store (notarized DMG via Scripts/notarize.sh):
+// CODE_SIGN_STYLE = Manual
+// DEVELOPMENT_TEAM = YOURTEAMID
+// CODE_SIGN_IDENTITY = Developer ID Application

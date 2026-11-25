@@ -5,13 +5,12 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIGURATION="${1:-release}"
 ARCH_MODE="${2:-universal}"
 
-SIGNING_IDENTITY="-"
-if [[ -f "${ROOT_DIR}/Config/Signing.xcconfig" ]]; then
-    CONFIGURED_ID="$(grep -E '^[[:space:]]*CODE_SIGN_IDENTITY[[:space:]]*=' "${ROOT_DIR}/Config/Signing.xcconfig" | tail -n 1 | cut -d'=' -f2- | xargs || true)"
-    if [[ -n "${CONFIGURED_ID}" ]]; then
-        SIGNING_IDENTITY="${CONFIGURED_ID}"
-    fi
-fi
+# shellcheck source=signing-common.sh
+source "${ROOT_DIR}/Scripts/signing-common.sh"
+
+# Resolve the identity before building so a missing or ambiguous certificate fails fast.
+resolve_signing_identity_vars "${ROOT_DIR}"
+TIMESTAMP_FLAG="$(timestamp_flag_for_identity "${SIGNING_IDENTITY_NAME}")"
 
 APP_BUNDLE="${ROOT_DIR}/build/Mac Cleaner.app"
 CONTENTS_DIR="${APP_BUNDLE}/Contents"
@@ -74,18 +73,25 @@ with open(dst, "w", encoding="utf-8") as f:
 PY
 plutil -convert binary1 "${RESOURCES_DIR}/en.lproj/Localizable.strings"
 
-echo "==> Signing bundle with identity '${SIGNING_IDENTITY}'..."
-codesign --force --options runtime \
+echo "==> Signing bundle with identity '${SIGNING_IDENTITY_NAME}'..."
+codesign --force --options runtime "${TIMESTAMP_FLAG}" \
     --entitlements "${ROOT_DIR}/MacCleanerHelper/MacCleanerHelper.entitlements" \
-    --sign "${SIGNING_IDENTITY}" \
+    --sign "${SIGNING_IDENTITY_REF}" \
     "${MACOS_DIR}/MacCleanerHelper"
 
-codesign --force --options runtime \
+codesign --force --options runtime "${TIMESTAMP_FLAG}" \
     --entitlements "${ROOT_DIR}/MacCleaner/Resources/MacCleaner.entitlements" \
-    --sign "${SIGNING_IDENTITY}" \
+    --sign "${SIGNING_IDENTITY_REF}" \
     "${APP_BUNDLE}"
 
 codesign --verify --deep --strict "${APP_BUNDLE}"
+
+if ! is_adhoc_identity "${SIGNING_IDENTITY_NAME}"; then
+    verify_matching_team_ids "${APP_BUNDLE}" "${MACOS_DIR}/MacCleanerHelper"
+fi
+if is_developer_id_identity "${SIGNING_IDENTITY_NAME}"; then
+    verify_no_get_task_allow "${APP_BUNDLE}" "${MACOS_DIR}/MacCleanerHelper"
+fi
 
 echo "==> Built: ${APP_BUNDLE}"
 lipo -info "${MACOS_DIR}/MacCleaner"

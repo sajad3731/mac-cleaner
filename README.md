@@ -20,6 +20,14 @@ Mac Cleaner performs exactly two jobs:
 xcodebuild -scheme MacCleaner -configuration Release build
 ```
 
+Build Release, run the `MacCleanerCoreTests` tests, and verify the produced bundle (compiled `Assets.car` app icon, compiled string catalog, universal binaries, embedded helper `__TEXT,__info_plist`, helper entitlements and hardened runtime after `CodeSignOnCopy`, embedded LaunchDaemon plist, strict signature, matching Team IDs):
+
+```bash
+./Scripts/verify-xcode-build.sh
+```
+
+The same bundle checks run against a Command Line Tools build with `./Scripts/verify-xcode-build.sh --app "build/Mac Cleaner.app"` (Xcode-only checks such as `Assets.car` are skipped).
+
 ### Option B: Using Swift Command Line Tools (No Xcode.app or Apple Account Required)
 
 Run all Swift Testing unit tests:
@@ -54,13 +62,36 @@ To sign with your Apple Development or Developer ID certificate (required for `S
    ```bash
    cp Config/Signing.example.xcconfig Config/Signing.xcconfig
    ```
-2. Edit `Config/Signing.xcconfig` (gitignored) with your Team ID and signing identity:
+2. Edit `Config/Signing.xcconfig` (gitignored) with your Team ID and signing identity, for local testing:
    ```text
    CODE_SIGN_STYLE = Automatic
    DEVELOPMENT_TEAM = YOURTEAMID
    CODE_SIGN_IDENTITY = Apple Development
    ```
+   or for distribution:
+   ```text
+   CODE_SIGN_STYLE = Manual
+   DEVELOPMENT_TEAM = YOURTEAMID
+   CODE_SIGN_IDENTITY = Developer ID Application
+   ```
 3. Rebuild the project.
+
+The scripts resolve `CODE_SIGN_IDENTITY` (or a `SIGNING_IDENTITY` environment variable) to exactly one valid keychain certificate and sign by its SHA-1 hash; they stop with a list of candidates when the identity is missing or ambiguous. After signing, they check that the app and the helper share one Team ID, which the helper's XPC code signing requirement depends on.
+
+## Notarized Release (Developer ID)
+
+With a `Developer ID Application` identity configured:
+
+1. Store notary credentials in the keychain once (uses an app-specific password):
+   ```bash
+   xcrun notarytool store-credentials MacCleanerNotary --apple-id <apple-id> --team-id <team-id>
+   ```
+2. Build, sign, notarize, and staple:
+   ```bash
+   ./Scripts/notarize.sh
+   ```
+
+The script signs the app and helper with hardened runtime and a secure timestamp, notarizes and staples `build/Mac Cleaner.app`, packages it into a signed `build/Mac Cleaner-<version>.dmg`, notarizes and staples the DMG, and checks that Gatekeeper accepts the app, the DMG, and the app inside the mounted DMG as notarized Developer ID content. On a rejected submission it prints the notary log. Set `NOTARY_PROFILE` to use a different keychain profile name.
 
 ## Installing & Approving the Privileged Helper
 
