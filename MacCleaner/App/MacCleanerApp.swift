@@ -5,10 +5,17 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var appState: AppState?
+    var openMainWindowAction: (() -> Void)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         appState?.applyDockIconPolicy()
         NSWindow.allowsAutomaticWindowTabbing = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            MenuBarDropInstaller.installIfNeeded { urls in
+                self?.appState?.handleDroppedFileURLs(urls)
+                self?.openMainWindowAction?()
+            }
+        }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -17,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, open urls: [URL]) {
         appState?.handleDroppedFileURLs(urls)
+        openMainWindowAction?()
     }
 }
 
@@ -32,6 +40,10 @@ struct MacCleanerApp: App {
                 .frame(minWidth: 780, minHeight: 540)
                 .onAppear {
                     appDelegate.appState = appState
+                    appDelegate.openMainWindowAction = { [openWindow] in
+                        openWindow(id: "main")
+                        NSApp?.activate(ignoringOtherApps: true)
+                    }
                     appState.applyDockIconPolicy()
                 }
         }

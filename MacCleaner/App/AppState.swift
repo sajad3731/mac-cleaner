@@ -23,6 +23,7 @@ public final class AppState {
     public let settings: AppSettingsStore
     public let helperClient: HelperClient
     public let cleanupViewModel = CleanupViewModel()
+    public let uninstallerViewModel = UninstallerViewModel()
 
     public var hasFullDiskAccess: Bool
     public var showFDAOnboardingSheet = false

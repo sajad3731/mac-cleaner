@@ -24,6 +24,12 @@
 		AA0000010000000000000015 /* CleanupConfirmationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000013 /* CleanupConfirmationSheet.swift */; };
 		AA0000010000000000000016 /* CleanupResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000014 /* CleanupResultView.swift */; };
 		AA0000010000000000000017 /* FullDiskAccessSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000015 /* FullDiskAccessSheet.swift */; };
+		AA0000010000000000000018 /* UninstallerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000016 /* UninstallerViewModel.swift */; };
+		AA0000010000000000000019 /* AppRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000017 /* AppRowView.swift */; };
+		AA0000010000000000000020 /* LeftoverTreeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000018 /* LeftoverTreeView.swift */; };
+		AA0000010000000000000021 /* UninstallConfirmationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000019 /* UninstallConfirmationSheet.swift */; };
+		AA0000010000000000000022 /* UninstallResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000020 /* UninstallResultView.swift */; };
+		AA0000010000000000000023 /* MenuBarDropInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000021 /* MenuBarDropInstaller.swift */; };
 		AA0000020000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000001 /* main.swift */; };
 		AA0000020000000000000002 /* MacCleanerShared in Frameworks */ = {isa = PBXBuildFile; productRef = EE0000010000000000000003 /* MacCleanerShared */; };
 /* End PBXBuildFile section */
@@ -79,6 +85,12 @@
 		BB0000010000000000000013 /* CleanupConfirmationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanupConfirmationSheet.swift; sourceTree = "<group>"; };
 		BB0000010000000000000014 /* CleanupResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanupResultView.swift; sourceTree = "<group>"; };
 		BB0000010000000000000015 /* FullDiskAccessSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullDiskAccessSheet.swift; sourceTree = "<group>"; };
+		BB0000010000000000000016 /* UninstallerViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UninstallerViewModel.swift; sourceTree = "<group>"; };
+		BB0000010000000000000017 /* AppRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRowView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000018 /* LeftoverTreeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeftoverTreeView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000019 /* UninstallConfirmationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UninstallConfirmationSheet.swift; sourceTree = "<group>"; };
+		BB0000010000000000000020 /* UninstallResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UninstallResultView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000021 /* MenuBarDropInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarDropInstaller.swift; sourceTree = "<group>"; };
 		BB0000020000000000000001 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		BB0000020000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BB0000020000000000000003 /* MacCleanerHelper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MacCleanerHelper.entitlements; sourceTree = "<group>"; };
@@ -144,6 +156,7 @@
 			isa = PBXGroup;
 			children = (
 				BB0000010000000000000011 /* CleanupViewModel.swift */,
+				BB0000010000000000000016 /* UninstallerViewModel.swift */,
 			);
 			path = ViewModels;
 			sourceTree = "<group>";
@@ -193,6 +206,10 @@
 			isa = PBXGroup;
 			children = (
 				BB0000010000000000000005 /* UninstallerView.swift */,
+				BB0000010000000000000017 /* AppRowView.swift */,
+				BB0000010000000000000018 /* LeftoverTreeView.swift */,
+				BB0000010000000000000019 /* UninstallConfirmationSheet.swift */,
+				BB0000010000000000000020 /* UninstallResultView.swift */,
 			);
 			path = Uninstaller;
 			sourceTree = "<group>";
@@ -201,6 +218,7 @@
 			isa = PBXGroup;
 			children = (
 				BB0000010000000000000006 /* MenuBarPanelView.swift */,
+				BB0000010000000000000021 /* MenuBarDropInstaller.swift */,
 			);
 			path = MenuBar;
 			sourceTree = "<group>";
@@ -349,6 +367,12 @@
 				AA0000010000000000000015 /* CleanupConfirmationSheet.swift in Sources */,
 				AA0000010000000000000016 /* CleanupResultView.swift in Sources */,
 				AA0000010000000000000017 /* FullDiskAccessSheet.swift in Sources */,
+				AA0000010000000000000018 /* UninstallerViewModel.swift in Sources */,
+				AA0000010000000000000019 /* AppRowView.swift in Sources */,
+				AA0000010000000000000020 /* LeftoverTreeView.swift in Sources */,
+				AA0000010000000000000021 /* UninstallConfirmationSheet.swift in Sources */,
+				AA0000010000000000000022 /* UninstallResultView.swift in Sources */,
+				AA0000010000000000000023 /* MenuBarDropInstaller.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

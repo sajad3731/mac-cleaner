@@ -1,0 +1,249 @@
+import AppKit
+import Foundation
+import MacCleanerCore
+import Observation
+
+@MainActor
+@Observable
+public final class UninstallerViewModel {
+    public enum Phase: Equatable {
+        case idle
+        case loading
+        case ready
+        case uninstalling
+        case completed(UninstallReport)
+    }
+
+    public struct RunningPromptRequest: Identifiable {
+        public let id = UUID()
+        public let app: InstalledApp
+        public let isForcePhase: Bool
+        private let continuation: CheckedContinuation<RunningAppAction, Never>
+
+        init(
+            app: InstalledApp,
+            isForcePhase: Bool,
+            continuation: CheckedContinuation<RunningAppAction, Never>
+        ) {
+            self.app = app
+            self.isForcePhase = isForcePhase
+            self.continuation = continuation
+        }
+
+        public func resolve(_ action: RunningAppAction) {
+            continuation.resume(returning: action)
+        }
+    }
+
+    public var phase: Phase = .idle
+    public var apps: [InstalledApp] = []
+    public var selectedAppIDs: Set<String> = []
+    public var leftoversByAppID: [String: [LeftoverItem]] = [:]
+    public var searchText = ""
+    public var sortOrder: AppSortOrder = .name
+    public var isConfirmationPresented = false
+    public var runningPrompt: RunningPromptRequest?
+    public var infoAlertMessage: String?
+
+    private let inventory = AppInventory()
+    private let leftoverFinder = LeftoverFinder()
+    private let uninstallerService = UninstallerService()
+
+    public init() {}
+
+    public var filteredAndSortedApps: [InstalledApp] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filtered: [InstalledApp]
+        if query.isEmpty {
+            filtered = apps
+        } else {
+            filtered = apps.filter { app in
+                app.name.localizedCaseInsensitiveContains(query)
+                    || (app.bundleIdentifier?.localizedCaseInsensitiveContains(query) ?? false)
+            }
+        }
+
+        return filtered.sorted { lhs, rhs in
+            switch sortOrder {
+            case .name:
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+            case .size:
+                let lhsTotal = totalSizeForDisplay(app: lhs)
+                let rhsTotal = totalSizeForDisplay(app: rhs)
+                if lhsTotal != rhsTotal { return lhsTotal > rhsTotal }
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+            case .lastUsed:
+                let lhsDate = lhs.lastUsedDate ?? .distantPast
+                let rhsDate = rhs.lastUsedDate ?? .distantPast
+                if lhsDate != rhsDate { return lhsDate > rhsDate }
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+            }
+        }
+    }
+
+    public var selectedApps: [InstalledApp] {
+        apps.filter { selectedAppIDs.contains($0.id) }
+    }
+
+    public var totalSelectedBytes: Int64 {
+        var total: Int64 = 0
+        for app in selectedApps {
+            total += app.bundleSizeBytes
+            let leftovers = leftoversByAppID[app.id] ?? []
+            total += leftovers.filter(\.isSelected).reduce(0) { $0 + $1.sizeBytes }
+        }
+        return total
+    }
+
+    public var hasSelectedRootItems: Bool {
+        selectedApps.contains { app in
+            (leftoversByAppID[app.id] ?? []).contains { $0.isSelected && $0.requiresHelper }
+        }
+    }
+
+    public func totalSizeForDisplay(app: InstalledApp) -> Int64 {
+        let leftoverBytes = (leftoversByAppID[app.id] ?? [])
+            .filter(\.isSelected)
+            .reduce(Int64(0)) { $0 + $1.sizeBytes }
+        return app.bundleSizeBytes + leftoverBytes
+    }
+
+    public func loadInventoryIfNeeded() {
+        if phase == .idle {
+            refreshInventory()
+        }
+    }
+
+    public func refreshInventory() {
+        phase = .loading
+        Task { [weak self] in
+            guard let self else { return }
+            let discovered = await inventory.discoverApplications()
+            self.apps = discovered
+
+            let validIDs = Set(discovered.map(\.id))
+            self.selectedAppIDs = self.selectedAppIDs.intersection(validIDs)
+
+            // Recompute leftovers for any currently selected apps.
+            for app in discovered where self.selectedAppIDs.contains(app.id) {
+                self.computeLeftovers(for: app)
+            }
+            self.phase = .ready
+        }
+    }
+
+    public func toggleAppSelection(_ app: InstalledApp, isSelected: Bool) {
+        if isSelected {
+            selectedAppIDs.insert(app.id)
+            if leftoversByAppID[app.id] == nil {
+                computeLeftovers(for: app)
+            }
+        } else {
+            selectedAppIDs.remove(app.id)
+        }
+    }
+
+    public func toggleLeftover(appID: String, leftoverID: String, isSelected: Bool) {
+        guard var list = leftoversByAppID[appID],
+              let idx = list.firstIndex(where: { $0.id == leftoverID }) else {
+            return
+        }
+        list[idx].isSelected = isSelected
+        leftoversByAppID[appID] = list
+    }
+
+    public func handleDroppedAppURLs(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        for url in urls {
+            guard url.pathExtension.lowercased() == "app" else { continue }
+            guard let inspected = inventory.inspectApplication(at: url) else {
+                infoAlertMessage = String(
+                    localized: "\(url.lastPathComponent) cannot be uninstalled because it is a protected Apple system application or Mac Cleaner itself."
+                )
+                continue
+            }
+            if !apps.contains(where: { $0.id == inspected.id }) {
+                apps.append(inspected)
+                apps.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            }
+            selectedAppIDs.insert(inspected.id)
+            computeLeftovers(for: inspected)
+            switch phase {
+            case .idle, .completed:
+                phase = .ready
+            case .loading, .ready, .uninstalling:
+                break
+            }
+        }
+    }
+
+    public func requestUninstallConfirmation() {
+        guard !selectedApps.isEmpty else { return }
+        isConfirmationPresented = true
+    }
+
+    public func executeUninstall(appState: AppState) {
+        let plans = selectedApps.map { app in
+            UninstallSelectionPlan(app: app, leftovers: leftoversByAppID[app.id] ?? [])
+        }
+        guard !plans.isEmpty else { return }
+
+        isConfirmationPresented = false
+        phase = .uninstalling
+
+        let extraAppRoots = Array(Set(
+            plans.map { $0.app.bundleURL.deletingLastPathComponent().path }
+                + ["/Applications", "\(NSHomeDirectory())/Applications"]
+        ))
+        let dryRun = appState.isDryRun
+
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let report = try await uninstallerService.uninstall(
+                    plans: plans,
+                    allowedApplicationRoots: extraAppRoots,
+                    dryRun: dryRun
+                ) { [weak self] app, isForcePhase in
+                    guard let self else { return .skip }
+                    return await self.askUserAboutRunningApp(app, isForcePhase: isForcePhase)
+                }
+
+                if !dryRun {
+                    let removedIDs = Set(report.uninstalledApps.map(\.id))
+                    self.apps.removeAll { removedIDs.contains($0.id) }
+                    self.selectedAppIDs.subtract(removedIDs)
+                    for id in removedIDs {
+                        self.leftoversByAppID.removeValue(forKey: id)
+                    }
+                }
+                appState.diskCapacity = DiskSpaceService.startupVolumeCapacity()
+                self.phase = .completed(report)
+            } catch {
+                self.infoAlertMessage = error.localizedDescription
+                self.phase = .ready
+            }
+        }
+    }
+
+    private func askUserAboutRunningApp(_ app: InstalledApp, isForcePhase: Bool) async -> RunningAppAction {
+        await withCheckedContinuation { continuation in
+            self.runningPrompt = RunningPromptRequest(
+                app: app,
+                isForcePhase: isForcePhase,
+                continuation: continuation
+            )
+        }
+    }
+
+    private func computeLeftovers(for app: InstalledApp) {
+        let allAppsSnapshot = apps
+        let finder = leftoverFinder
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let found = finder.findLeftovers(for: app, allInstalledApps: allAppsSnapshot)
+            await MainActor.run { [weak self] in
+                self?.leftoversByAppID[app.id] = found
+            }
+        }
+    }
+}

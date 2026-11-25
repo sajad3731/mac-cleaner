@@ -122,4 +122,29 @@ public actor HelperClient {
     public nonisolated func openApprovalSettings() {
         SMAppService.openSystemSettingsLoginItems()
     }
+
+    public func bootoutLaunchDaemon(plistPath: String, dryRun: Bool) async throws {
+        throw errorForCurrentStatus()
+    }
+
+    public func moveToUserTrash(path: String, uid: UInt32, dryRun: Bool) async throws -> [HelperOperationItemResult] {
+        throw errorForCurrentStatus()
+    }
+
+    public func forgetPackageReceipt(pkgID: String, dryRun: Bool) async throws {
+        throw errorForCurrentStatus()
+    }
+
+    private func errorForCurrentStatus() -> HelperClientError {
+        switch currentStatus() {
+        case .unavailableNoSigningIdentity:
+            return .unavailableNoSigningIdentity
+        case .requiresApproval:
+            return .helperRequiresApproval
+        case .notInstalled:
+            return .helperNotInstalled
+        case .installed:
+            return .registrationFailed("Helper XPC connection is not active yet.")
+        }
+    }
 }

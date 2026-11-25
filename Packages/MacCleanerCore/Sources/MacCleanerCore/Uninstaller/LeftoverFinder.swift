@@ -1,0 +1,375 @@
+import Foundation
+import MacCleanerShared
+
+public protocol PackageReceiptProviding: Sendable {
+    func allPackageIDs() -> [String]
+}
+
+public struct LivePackageReceiptProvider: PackageReceiptProviding {
+    public init() {}
+
+    public func allPackageIDs() -> [String] {
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/sbin/pkgutil")
+        process.arguments = ["--pkgs"]
+        let stdout = Pipe()
+        process.standardOutput = stdout
+        process.standardError = Pipe()
+
+        do {
+            try process.run()
+            let data = stdout.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            guard process.terminationStatus == 0,
+                  let text = String(data: data, encoding: .utf8) else {
+                return []
+            }
+            return text
+                .split(separator: "\n")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        } catch {
+            return []
+        }
+    }
+}
+
+public struct LeftoverFinder: Sendable {
+    public let homeDirectory: String
+    public let systemLibraryDirectory: String
+    public let packageReceiptProvider: any PackageReceiptProviding
+
+    public init(
+        homeDirectory: String = NSHomeDirectory(),
+        systemLibraryDirectory: String = "/Library",
+        packageReceiptProvider: any PackageReceiptProviding = LivePackageReceiptProvider()
+    ) {
+        self.homeDirectory = PathPolicy.cleanLexicalPath(homeDirectory)
+        self.systemLibraryDirectory = PathPolicy.cleanLexicalPath(systemLibraryDirectory)
+        self.packageReceiptProvider = packageReceiptProvider
+    }
+
+    public func findLeftovers(
+        for app: InstalledApp,
+        allInstalledApps: [InstalledApp]
+    ) -> [LeftoverItem] {
+        let policy = PathPolicy(homeDirectory: homeDirectory)
+        let allowedUserRoots = policy.userAllowedUninstallerRoots
+        let allowedSystemRoots = systemRootsForPolicy()
+
+        var items: [LeftoverItem] = []
+        var seenIDs = Set<String>()
+
+        func appendIfUnique(_ item: LeftoverItem) {
+            if seenIDs.insert(item.id).inserted {
+                items.append(item)
+            }
+        }
+
+        let userLib = "\(homeDirectory)/Library"
+        let exactNames = Array(
+            Set([app.name, app.bundleFilename].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+        ).filter { !$0.isEmpty }
+
+        if let bundleID = app.bundleIdentifier, !bundleID.isEmpty {
+            // 1. Exact Bundle ID paths (High confidence)
+            let highExactPaths: [(LeftoverCategory, LeftoverKind, String)] = [
+                (.applicationSupport, .userApplicationSupport, "\(userLib)/Application Support/\(bundleID)"),
+                (.cachesAndWebData, .userCaches, "\(userLib)/Caches/\(bundleID)"),
+                (.cachesAndWebData, .userHTTPStorages, "\(userLib)/HTTPStorages/\(bundleID)"),
+                (.cachesAndWebData, .userWebKit, "\(userLib)/WebKit/\(bundleID)"),
+                (.cachesAndWebData, .userCookies, "\(userLib)/Cookies/\(bundleID).binarycookies"),
+                (.preferencesAndState, .userPreferences, "\(userLib)/Preferences/\(bundleID).plist"),
+                (.preferencesAndState, .userSavedState, "\(userLib)/Saved Application State/\(bundleID).savedState"),
+                (.logs, .userLogs, "\(userLib)/Logs/\(bundleID)")
+            ]
+
+            for (cat, kind, path) in highExactPaths {
+                if let item = makeFileLeftover(
+                    appID: app.id,
+                    category: cat,
+                    kind: kind,
+                    confidence: .high,
+                    requiresHelper: false,
+                    path: path,
+                    policy: policy,
+                    allowedRoots: allowedUserRoots
+                ) {
+                    appendIfUnique(item)
+                }
+            }
+
+            // 2. ~/Library/Preferences/ByHost/<bundleID>.*.plist
+            let byHostDir = "\(userLib)/Preferences/ByHost"
+            for child in listDirectChildren(of: byHostDir) {
+                let filename = child.lastPathComponent
+                if filename.hasPrefix("\(bundleID).") && filename.hasSuffix(".plist") {
+                    if let item = makeFileLeftover(
+                        appID: app.id,
+                        category: .preferencesAndState,
+                        kind: .userByHostPreferences,
+                        confidence: .high,
+                        requiresHelper: false,
+                        path: child.path,
+                        policy: policy,
+                        allowedRoots: allowedUserRoots
+                    ) {
+                        appendIfUnique(item)
+                    }
+                }
+            }
+
+            // 3. ~/Library/Containers/<bundleID> and <bundleID>.* extension containers
+            let containersDir = "\(userLib)/Containers"
+            for child in listDirectChildren(of: containersDir) {
+                let filename = child.lastPathComponent
+                if filename == bundleID || filename.hasPrefix("\(bundleID).") {
+                    if let item = makeFileLeftover(
+                        appID: app.id,
+                        category: .containers,
+                        kind: .userContainer,
+                        confidence: .high,
+                        requiresHelper: false,
+                        path: child.path,
+                        policy: policy,
+                        allowedRoots: allowedUserRoots
+                    ) {
+                        appendIfUnique(item)
+                    }
+                }
+            }
+
+            // 4. ~/Library/LaunchAgents/*<bundleID>*.plist
+            let userAgentsDir = "\(userLib)/LaunchAgents"
+            for child in listDirectChildren(of: userAgentsDir) {
+                let filename = child.lastPathComponent
+                if filename.hasSuffix(".plist") && matchesFullIdentifierToken(filename, identifier: bundleID) {
+                    if let item = makeFileLeftover(
+                        appID: app.id,
+                        category: .launchItems,
+                        kind: .userLaunchAgent,
+                        confidence: .high,
+                        requiresHelper: false,
+                        path: child.path,
+                        policy: policy,
+                        allowedRoots: allowedUserRoots
+                    ) {
+                        appendIfUnique(item)
+                    }
+                }
+            }
+
+            // 5. Root-level LaunchAgents, LaunchDaemons, PrivilegedHelperTools, Application Support (requires helper)
+            for child in listDirectChildren(of: "\(systemLibraryDirectory)/LaunchAgents") {
+                let filename = child.lastPathComponent
+                if filename.hasSuffix(".plist") && matchesFullIdentifierToken(filename, identifier: bundleID) {
+                    if let item = makeFileLeftover(
+                        appID: app.id,
+                        category: .launchItems,
+                        kind: .systemLaunchAgent,
+                        confidence: .high,
+                        requiresHelper: true,
+                        path: child.path,
+                        policy: policy,
+                        allowedRoots: allowedSystemRoots
+                    ) {
+                        appendIfUnique(item)
+                    }
+                }
+            }
+
+            for child in listDirectChildren(of: "\(systemLibraryDirectory)/LaunchDaemons") {
+                let filename = child.lastPathComponent
+                if filename.hasSuffix(".plist") && matchesFullIdentifierToken(filename, identifier: bundleID) {
+                    if let item = makeFileLeftover(
+                        appID: app.id,
+                        category: .launchItems,
+                        kind: .systemLaunchDaemon,
+                        confidence: .high,
+                        requiresHelper: true,
+                        path: child.path,
+                        policy: policy,
+                        allowedRoots: allowedSystemRoots
+                    ) {
+                        appendIfUnique(item)
+                    }
+                }
+            }
+
+            for child in listDirectChildren(of: "\(systemLibraryDirectory)/PrivilegedHelperTools") {
+                let filename = child.lastPathComponent
+                if filename == bundleID || filename.hasPrefix("\(bundleID).") {
+                    if let item = makeFileLeftover(
+                        appID: app.id,
+                        category: .launchItems,
+                        kind: .systemPrivilegedHelper,
+                        confidence: .high,
+                        requiresHelper: true,
+                        path: child.path,
+                        policy: policy,
+                        allowedRoots: allowedSystemRoots
+                    ) {
+                        appendIfUnique(item)
+                    }
+                }
+            }
+
+            if let sysSupportByID = makeFileLeftover(
+                appID: app.id,
+                category: .applicationSupport,
+                kind: .systemApplicationSupport,
+                confidence: .high,
+                requiresHelper: true,
+                path: "\(systemLibraryDirectory)/Application Support/\(bundleID)",
+                policy: policy,
+                allowedRoots: allowedSystemRoots
+            ) {
+                appendIfUnique(sysSupportByID)
+            }
+
+            // 6. Package receipts matching bundle ID prefix
+            for pkgID in packageReceiptProvider.allPackageIDs() {
+                if pkgID == bundleID || pkgID.hasPrefix("\(bundleID).") {
+                    appendIfUnique(
+                        LeftoverItem(
+                            appID: app.id,
+                            category: .packageReceipts,
+                            kind: .packageReceipt,
+                            confidence: .high,
+                            requiresHelper: true,
+                            displayName: pkgID,
+                            path: pkgID,
+                            packageID: pkgID,
+                            sizeBytes: 0,
+                            isSelected: true
+                        )
+                    )
+                }
+            }
+        }
+
+        // 7. Exact app name matches (Low confidence, unchecked by default)
+        for name in exactNames where name != app.bundleIdentifier {
+            let nameCandidates: [(LeftoverCategory, LeftoverKind, Bool, String, [String])] = [
+                (.applicationSupport, .userApplicationSupport, false, "\(userLib)/Application Support/\(name)", allowedUserRoots),
+                (.logs, .userLogs, false, "\(userLib)/Logs/\(name)", allowedUserRoots),
+                (.applicationSupport, .systemApplicationSupport, true, "\(systemLibraryDirectory)/Application Support/\(name)", allowedSystemRoots)
+            ]
+            for (cat, kind, needsHelper, path, roots) in nameCandidates {
+                if let item = makeFileLeftover(
+                    appID: app.id,
+                    category: cat,
+                    kind: kind,
+                    confidence: .low,
+                    requiresHelper: needsHelper,
+                    path: path,
+                    policy: policy,
+                    allowedRoots: roots
+                ) {
+                    appendIfUnique(item)
+                }
+            }
+        }
+
+        // 8. ~/Library/Group Containers/<teamID>.* ONLY if no other installed app from the same team uses it.
+        if let teamID = app.teamIdentifier, !teamID.isEmpty {
+            let otherAppsShareTeam = allInstalledApps.contains { other in
+                other.bundleURL != app.bundleURL && other.teamIdentifier == teamID
+            }
+            if !otherAppsShareTeam {
+                let groupContainersDir = "\(userLib)/Group Containers"
+                for child in listDirectChildren(of: groupContainersDir) {
+                    let filename = child.lastPathComponent
+                    if filename.hasPrefix("\(teamID).") {
+                        if let item = makeFileLeftover(
+                            appID: app.id,
+                            category: .containers,
+                            kind: .userGroupContainer,
+                            confidence: .low,
+                            requiresHelper: false,
+                            path: child.path,
+                            policy: policy,
+                            allowedRoots: allowedUserRoots
+                        ) {
+                            appendIfUnique(item)
+                        }
+                    }
+                }
+            }
+        }
+
+        return items.sorted {
+            if $0.confidence != $1.confidence {
+                return $0.confidence > $1.confidence
+            }
+            if $0.category != $1.category {
+                return $0.category.title < $1.category.title
+            }
+            return $0.sizeBytes > $1.sizeBytes
+        }
+    }
+
+    private func systemRootsForPolicy() -> [String] {
+        if systemLibraryDirectory == "/Library" {
+            return PathPolicy.systemAllowedUninstallerRoots
+        }
+        return [
+            "\(systemLibraryDirectory)/LaunchAgents",
+            "\(systemLibraryDirectory)/LaunchDaemons",
+            "\(systemLibraryDirectory)/PrivilegedHelperTools",
+            "\(systemLibraryDirectory)/Application Support"
+        ]
+    }
+
+    private func makeFileLeftover(
+        appID: String,
+        category: LeftoverCategory,
+        kind: LeftoverKind,
+        confidence: LeftoverConfidence,
+        requiresHelper: Bool,
+        path: String,
+        policy: PathPolicy,
+        allowedRoots: [String]
+    ) -> LeftoverItem? {
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
+        guard !isSymbolicLink(atPath: path) else { return nil }
+        guard (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
+            return nil
+        }
+
+        let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
+        return LeftoverItem(
+            appID: appID,
+            category: category,
+            kind: kind,
+            confidence: confidence,
+            requiresHelper: requiresHelper,
+            displayName: (path as NSString).lastPathComponent,
+            path: path,
+            sizeBytes: size,
+            isSelected: confidence == .high
+        )
+    }
+
+    private func matchesFullIdentifierToken(_ filename: String, identifier: String) -> Bool {
+        // Matches "<bundleID>.plist" or "<prefix>.<bundleID>.plist" or "<bundleID>.helper.plist",
+        // never matching substrings shorter than the full bundle identifier.
+        let base = filename.hasSuffix(".plist") ? String(filename.dropLast(6)) : filename
+        if base == identifier { return true }
+        if base.hasPrefix("\(identifier).") { return true }
+        if base.hasSuffix(".\(identifier)") { return true }
+        if base.contains(".\(identifier).") { return true }
+        return false
+    }
+
+    private func listDirectChildren(of dirPath: String) -> [URL] {
+        let url = URL(filePath: dirPath, directoryHint: .isDirectory)
+        return (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: [])) ?? []
+    }
+
+    private func isSymbolicLink(atPath path: String) -> Bool {
+        var st = stat()
+        guard lstat(path, &st) == 0 else { return false }
+        return (st.st_mode & S_IFMT) == S_IFLNK
+    }
+}

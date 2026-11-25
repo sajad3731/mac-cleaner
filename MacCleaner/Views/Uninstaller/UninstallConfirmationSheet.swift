@@ -1,0 +1,99 @@
+import MacCleanerCore
+import SwiftUI
+
+struct UninstallConfirmationSheet: View {
+    let viewModel: UninstallerViewModel
+    let helperStatus: HelperStatus
+    let isDryRun: Bool
+    let onConfirm: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 10) {
+                Image(systemName: isDryRun ? "eye" : "trash")
+                    .font(.title2)
+                    .foregroundStyle(.tint)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isDryRun ? String(localized: "Confirm Dry-Run Uninstall") : String(localized: "Move Apps to Trash"))
+                        .font(.title3.weight(.semibold))
+                    Text(
+                        String(
+                            localized: "\(viewModel.selectedApps.count) app(s) — \(viewModel.totalSelectedBytes.formatted(.byteCount(style: .file))) total"
+                        )
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                }
+            }
+
+            if isDryRun {
+                Label(
+                    String(localized: "Dry-run mode is active. Nothing will be quit or moved to the Trash."),
+                    systemImage: "info.circle"
+                )
+                .font(.callout)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10))
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(String(localized: "Applications and all checked user leftovers are moved to the Trash and can be recovered until you empty Trash."))
+                    .font(.callout)
+
+                if viewModel.hasSelectedRootItems && helperStatus != .installed {
+                    Label(
+                        String(localized: "Root-owned leftovers and package receipts require an active signed helper and will be skipped unless installed."),
+                        systemImage: "lock.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+
+                Divider()
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(viewModel.selectedApps) { app in
+                            let checkedCount = (viewModel.leftoversByAppID[app.id] ?? []).count(where: \.isSelected)
+                            HStack {
+                                Text(app.name)
+                                    .font(.subheadline.weight(.medium))
+                                Spacer()
+                                Text(String(localized: "\(checkedCount) leftovers"))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Text(viewModel.totalSizeForDisplay(app: app).formatted(.byteCount(style: .file)))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                .frame(maxHeight: 140)
+            }
+            .padding(12)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+
+            HStack {
+                Button(String(localized: "Cancel")) {
+                    dismiss()
+                }
+                .buttonStyle(.glass)
+                .keyboardShortcut(.cancelAction)
+
+                Spacer()
+
+                Button(isDryRun ? String(localized: "Run Simulation") : String(localized: "Move to Trash")) {
+                    onConfirm()
+                }
+                .buttonStyle(.glassProminent)
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 480)
+    }
+}
