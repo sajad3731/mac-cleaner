@@ -35,8 +35,36 @@ public final class AppState {
     public var pendingCleanupConfirmation = false
     public var pendingUninstallerRefresh = false
     public var pendingCleanOrUninstallTrigger = false
+    public var pendingSearchFocus = false
     public var searchFocusRequestID = UUID()
     public var pendingDroppedAppURLs: [URL] = []
+
+    public var isAnyModalPresented: Bool {
+        showFDAOnboardingSheet
+            || cleanupViewModel.isConfirmationPresented
+            || uninstallerViewModel.isConfirmationPresented
+            || uninstallerViewModel.runningPrompt != nil
+    }
+
+    public var canTriggerScanOrRefresh: Bool {
+        guard !isAnyModalPresented else { return false }
+        switch selectedSection {
+        case .cleanup:
+            return cleanupViewModel.phase != .scanning && cleanupViewModel.phase != .cleaning
+        case .uninstaller:
+            return uninstallerViewModel.phase != .loading && uninstallerViewModel.phase != .uninstalling
+        }
+    }
+
+    public var canTriggerPrimaryDestructiveAction: Bool {
+        guard !isAnyModalPresented else { return false }
+        switch selectedSection {
+        case .cleanup:
+            return cleanupViewModel.phase == .results && !cleanupViewModel.selectedItems.isEmpty
+        case .uninstaller:
+            return uninstallerViewModel.phase == .ready && !uninstallerViewModel.selectedApps.isEmpty
+        }
+    }
 
     public init(
         settings: AppSettingsStore? = nil,
@@ -121,28 +149,22 @@ public final class AppState {
     }
 
     public func triggerScanOrRefresh() {
+        guard canTriggerScanOrRefresh else { return }
         switch selectedSection {
         case .cleanup:
-            if cleanupViewModel.phase != .scanning && cleanupViewModel.phase != .cleaning {
-                cleanupViewModel.startScan(appState: self)
-            }
+            cleanupViewModel.startScan(appState: self)
         case .uninstaller:
-            if uninstallerViewModel.phase != .loading && uninstallerViewModel.phase != .uninstalling {
-                pendingUninstallerRefresh = true
-            }
+            pendingUninstallerRefresh = true
         }
     }
 
     public func triggerPrimaryDestructiveAction() {
+        guard canTriggerPrimaryDestructiveAction else { return }
         switch selectedSection {
         case .cleanup:
-            if cleanupViewModel.phase == .results && !cleanupViewModel.selectedItems.isEmpty {
-                cleanupViewModel.requestCleanConfirmation()
-            }
+            cleanupViewModel.requestCleanConfirmation()
         case .uninstaller:
-            if uninstallerViewModel.phase == .ready && !uninstallerViewModel.selectedApps.isEmpty {
-                pendingCleanOrUninstallTrigger = true
-            }
+            pendingCleanOrUninstallTrigger = true
         }
     }
 

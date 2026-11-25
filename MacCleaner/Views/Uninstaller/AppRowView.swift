@@ -21,6 +21,9 @@ struct AppRowView: View {
             }
             .toggleStyle(.checkbox)
             .accessibilityLabel(String(localized: "Select \(app.name)"))
+            .accessibilityValue(
+                "v\(app.version), \(totalBytes.formatted(.byteCount(style: .file)))"
+            )
 
             Image(nsImage: NSWorkspace.shared.icon(forFile: app.bundleURL.path))
                 .resizable()
@@ -33,33 +36,32 @@ struct AppRowView: View {
                     Text(app.name)
                         .font(.headline)
                         .lineLimit(1)
+                        .truncationMode(.tail)
 
                     if app.isAppStoreApp {
                         Text(String(localized: "App Store"))
                             .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .glassEffect(.regular, in: Capsule())
+                            .background(.quaternary, in: Capsule())
                     }
                 }
 
-                HStack(spacing: 6) {
-                    Text("v\(app.version)")
-                    if let lastUsed = app.lastUsedDate {
-                        Text("·")
-                        Text(lastUsed.formatted(.relative(presentation: .named)))
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+                Text(subtitleText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
             Text(totalBytes.formatted(.byteCount(style: .file)))
                 .font(.callout.monospacedDigit())
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .contentTransition(reduceMotion ? .identity : .numericText())
         }
         .padding(.vertical, 4)
@@ -67,5 +69,12 @@ struct AppRowView: View {
         .onTapGesture {
             onToggle(!isSelected)
         }
+    }
+
+    private var subtitleText: String {
+        if let lastUsed = app.lastUsedDate {
+            return "v\(app.version) · \(lastUsed.formatted(.relative(presentation: .named)))"
+        }
+        return "v\(app.version)"
     }
 }

@@ -28,16 +28,21 @@ struct MainSplitView: View {
                     UninstallerView(appState: appState)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
             .toolbar {
                 if appState.isDryRun {
                     ToolbarItem(placement: .status) {
-                        Label(String(localized: "Dry Run"), systemImage: "eye")
-                            .font(.caption)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .glassEffect(.regular, in: Capsule())
-                            .accessibilityLabel(String(localized: "Dry run mode active. No files will be deleted."))
+                        HStack(spacing: 5) {
+                            Image(systemName: "eye")
+                                .accessibilityHidden(true)
+                            Text(String(localized: "Dry Run"))
+                        }
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .help(String(localized: "Dry run mode active. No files will be deleted."))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(String(localized: "Dry run mode active. No files will be deleted."))
                     }
                 }
             }
@@ -54,6 +59,7 @@ struct MainSplitView: View {
                     .strokeBorder(Color.accentColor, lineWidth: 2)
                     .padding(12)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
     }

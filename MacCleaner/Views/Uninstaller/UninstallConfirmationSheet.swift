@@ -15,6 +15,7 @@ struct UninstallConfirmationSheet: View {
                 Image(systemName: isDryRun ? "eye" : "trash")
                     .font(.title2)
                     .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isDryRun ? String(localized: "Confirm Dry-Run Uninstall") : String(localized: "Move Apps to Trash"))
@@ -35,6 +36,7 @@ struct UninstallConfirmationSheet: View {
                     systemImage: "info.circle"
                 )
                 .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10))
@@ -43,6 +45,7 @@ struct UninstallConfirmationSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(String(localized: "Applications and all checked user leftovers are moved to the Trash and can be recovered until you empty Trash."))
                     .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 if viewModel.hasSelectedRootItems && helperStatus != .installed {
                     HStack(spacing: 8) {
@@ -54,6 +57,7 @@ struct UninstallConfirmationSheet: View {
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         if helperStatus == .notInstalled {
                             Button(String(localized: "Install Helper"), action: onHelperAction)
@@ -73,16 +77,22 @@ struct UninstallConfirmationSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(viewModel.selectedApps) { app in
                             let checkedCount = (viewModel.leftoversByAppID[app.id] ?? []).count(where: \.isSelected)
-                            HStack {
+                            HStack(spacing: 8) {
                                 Text(app.name)
                                     .font(.subheadline.weight(.medium))
-                                Spacer()
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                Spacer(minLength: 8)
                                 Text(String(localized: "\(checkedCount) leftovers"))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                                 Text(viewModel.totalSizeForDisplay(app: app).formatted(.byteCount(style: .file)))
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                             }
                         }
                     }

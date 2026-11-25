@@ -13,6 +13,7 @@ struct CleanupConfirmationSheet: View {
                 Image(systemName: isDryRun ? "eye" : "exclamationmark.triangle")
                     .font(.title2)
                     .foregroundStyle(isDryRun ? AnyShapeStyle(.tint) : AnyShapeStyle(.orange))
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isDryRun ? String(localized: "Confirm Dry-Run Clean") : String(localized: "Confirm Cleanup"))
@@ -43,6 +44,7 @@ struct CleanupConfirmationSheet: View {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "xmark.bin")
                             .foregroundStyle(.red)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(
                                 String(
@@ -53,6 +55,7 @@ struct CleanupConfirmationSheet: View {
                             Text(String(localized: "Caches, logs, temporary files, and installers are deleted permanently and cannot be recovered from Trash. Caches regenerate automatically as apps run."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -61,6 +64,7 @@ struct CleanupConfirmationSheet: View {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "trash")
                             .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(
                                 String(
@@ -71,6 +75,7 @@ struct CleanupConfirmationSheet: View {
                             Text(String(localized: "Items in your Trash will be permanently erased."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }

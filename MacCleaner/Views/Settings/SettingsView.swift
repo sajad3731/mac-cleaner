@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var selectedExclusionIDs: Set<UUID> = []
     @State private var isAddingBundleID = false
     @State private var newBundleID = ""
+    @FocusState private var isBundleIDFieldFocused: Bool
 
     var body: some View {
         Form {
@@ -71,16 +72,23 @@ struct SettingsView: View {
                         HStack {
                             Image(systemName: entry.kind == .path ? "folder" : "app")
                                 .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
                             Text(entry.value)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
+                                .help(entry.value)
                             Spacer()
                             Text(entry.kind == .path ? String(localized: "Path") : String(localized: "Bundle ID"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .fixedSize()
                         }
                     }
                     .frame(height: 110)
+                    .accessibilityLabel(String(localized: "Exclusions list"))
+                    .onDeleteCommand {
+                        removeSelectedExclusions()
+                    }
                 }
 
                 HStack {
@@ -90,29 +98,43 @@ struct SettingsView: View {
 
                     Button(String(localized: "Add Bundle ID…")) {
                         isAddingBundleID.toggle()
+                        if isAddingBundleID {
+                            isBundleIDFieldFocused = true
+                        } else {
+                            newBundleID = ""
+                            isBundleIDFieldFocused = false
+                        }
                     }
 
                     Spacer()
 
                     Button(String(localized: "Remove"), role: .destructive) {
-                        appState.settings.removeExclusions(ids: selectedExclusionIDs)
-                        selectedExclusionIDs.removeAll()
+                        removeSelectedExclusions()
                     }
                     .disabled(selectedExclusionIDs.isEmpty)
+                    .accessibilityHint(String(localized: "Removes the selected exclusions from the list"))
                 }
 
                 if isAddingBundleID {
                     HStack {
                         TextField(String(localized: "com.example.App"), text: $newBundleID)
                             .textFieldStyle(.roundedBorder)
+                            .focused($isBundleIDFieldFocused)
                             .onSubmit {
                                 commitBundleID()
+                            }
+                            .onExitCommand {
+                                cancelBundleIDEntry()
                             }
 
                         Button(String(localized: "Add")) {
                             commitBundleID()
                         }
                         .disabled(newBundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        Button(String(localized: "Cancel"), role: .cancel) {
+                            cancelBundleIDEntry()
+                        }
                     }
                 }
             }
@@ -125,6 +147,7 @@ struct SettingsView: View {
                         Text(helperStatusSubtitle)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                     helperActionButton
@@ -134,6 +157,7 @@ struct SettingsView: View {
                     Text(error)
                         .font(.caption)
                         .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -208,5 +232,18 @@ struct SettingsView: View {
         appState.settings.addExclusion(kind: .bundleID, rawValue: newBundleID)
         newBundleID = ""
         isAddingBundleID = false
+        isBundleIDFieldFocused = false
+    }
+
+    private func cancelBundleIDEntry() {
+        newBundleID = ""
+        isAddingBundleID = false
+        isBundleIDFieldFocused = false
+    }
+
+    private func removeSelectedExclusions() {
+        guard !selectedExclusionIDs.isEmpty else { return }
+        appState.settings.removeExclusions(ids: selectedExclusionIDs)
+        selectedExclusionIDs.removeAll()
     }
 }

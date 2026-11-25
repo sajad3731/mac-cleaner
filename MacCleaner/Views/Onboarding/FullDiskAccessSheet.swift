@@ -12,6 +12,7 @@ struct FullDiskAccessSheet: View {
                 Image(systemName: "lock.shield")
                     .font(.system(size: 32))
                     .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(String(localized: "Full Disk Access"))
@@ -37,22 +38,45 @@ struct FullDiskAccessSheet: View {
             }
 
             HStack {
-                Button(String(localized: "Continue Without Full Access")) {
-                    appState.settings.didShowFDAOnboarding = true
-                    dismiss()
-                }
-                .buttonStyle(.glass)
+                if appState.hasFullDiskAccess {
+                    Button(String(localized: "Open System Settings")) {
+                        appState.settings.didShowFDAOnboarding = true
+                        NSWorkspace.shared.open(PermissionsService.fullDiskAccessSettingsURL)
+                    }
+                    .buttonStyle(.glass)
 
-                Spacer()
+                    Spacer()
 
-                Button(String(localized: "Open System Settings")) {
-                    appState.settings.didShowFDAOnboarding = true
-                    NSWorkspace.shared.open(PermissionsService.fullDiskAccessSettingsURL)
+                    Button(String(localized: "Done")) {
+                        appState.settings.didShowFDAOnboarding = true
+                        dismiss()
+                    }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+                } else {
+                    Button(String(localized: "Continue Without Full Access")) {
+                        appState.settings.didShowFDAOnboarding = true
+                        dismiss()
+                    }
+                    .buttonStyle(.glass)
+                    .keyboardShortcut(.cancelAction)
+
+                    Spacer()
+
+                    Button(String(localized: "Open System Settings")) {
+                        appState.settings.didShowFDAOnboarding = true
+                        NSWorkspace.shared.open(PermissionsService.fullDiskAccessSettingsURL)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
                 }
-                .buttonStyle(.glassProminent)
             }
         }
         .padding(24)
         .frame(width: 460)
+        .onExitCommand {
+            appState.settings.didShowFDAOnboarding = true
+            dismiss()
+        }
     }
 }

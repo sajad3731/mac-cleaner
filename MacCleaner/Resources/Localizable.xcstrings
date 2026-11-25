@@ -243,6 +243,17 @@
         }
       }
     },
+    "Dismiss" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
+          }
+        }
+      }
+    },
     "Done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -276,6 +287,17 @@
         }
       }
     },
+    "Dry run mode active. No files will be deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dry run mode active. No files will be deleted."
+          }
+        }
+      }
+    },
     "Dry-run mode is active. Actions will be logged without deleting files." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -305,6 +327,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exclusions"
+          }
+        }
+      }
+    },
+    "Exclusions list" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exclusions list"
           }
         }
       }
@@ -419,6 +452,17 @@
         }
       }
     },
+    "Installed only when you enable system cleanup or remove root files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installed only when you enable system cleanup or remove root files."
+          }
+        }
+      }
+    },
     "Items in your Trash will be permanently erased." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -492,6 +536,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac Cleaner"
+          }
+        }
+      }
+    },
+    "Mac Cleaner can scan standard caches and logs immediately. To inspect protected locations such as Mail Downloads, Safari data, and app Containers, grant Full Disk Access in System Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac Cleaner can scan standard caches and logs immediately. To inspect protected locations such as Mail Downloads, Safari data, and app Containers, grant Full Disk Access in System Settings."
+          }
+        }
+      }
+    },
+    "Managed by the privileged helper." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Managed by the privileged helper."
           }
         }
       }
@@ -672,6 +738,50 @@
         }
       }
     },
+    "Opens cleanup confirmation (Command Delete)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens cleanup confirmation (Command Delete)"
+          }
+        }
+      }
+    },
+    "Opens cleanup confirmation in the main window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens cleanup confirmation in the main window"
+          }
+        }
+      }
+    },
+    "Opens the main window and starts scanning for junk files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the main window and starts scanning for junk files"
+          }
+        }
+      }
+    },
+    "Opens uninstall confirmation (Command Delete)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens uninstall confirmation (Command Delete)"
+          }
+        }
+      }
+    },
     "Optional permission for protected folders" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -690,6 +800,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Path"
+          }
+        }
+      }
+    },
+    "Privileged helper is active for system caches and logs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privileged helper is active for system caches and logs."
           }
         }
       }
@@ -738,6 +859,17 @@
         }
       }
     },
+    "Refreshes installed applications list (Command R)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refreshes installed applications list (Command R)"
+          }
+        }
+      }
+    },
     "Remove" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -745,6 +877,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove"
+          }
+        }
+      }
+    },
+    "Removes the selected exclusions from the list" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes the selected exclusions from the list"
+          }
+        }
+      }
+    },
+    "Requires an Apple Developer signing identity; user-level features still work." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requires an Apple Developer signing identity; user-level features still work."
+          }
+        }
+      }
+    },
+    "Requires the privileged helper to remove." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requires the privileged helper to remove."
           }
         }
       }
@@ -767,6 +932,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Root"
+          }
+        }
+      }
+    },
+    "Root-owned leftovers and package receipts require a signed Apple Developer build and will be skipped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Root-owned leftovers and package receipts require a signed Apple Developer build and will be skipped."
+          }
+        }
+      }
+    },
+    "Root-owned leftovers and package receipts require the system helper." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Root-owned leftovers and package receipts require the system helper."
           }
         }
       }
@@ -826,6 +1013,28 @@
         }
       }
     },
+    "Scan for caches, logs, and junk files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan for caches, logs, and junk files"
+          }
+        }
+      }
+    },
+    "Scanning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanning"
+          }
+        }
+      }
+    },
     "Scanning installed applications…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -837,6 +1046,17 @@
         }
       }
     },
+    "Scanning leftovers…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanning leftovers…"
+          }
+        }
+      }
+    },
     "Scanning…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -844,6 +1064,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scanning…"
+          }
+        }
+      }
+    },
+    "Scans all categories again (Command R)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scans all categories again (Command R)"
+          }
+        }
+      }
+    },
+    "Scans user and system caches and logs (Command R)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scans user and system caches and logs (Command R)"
           }
         }
       }
@@ -866,6 +1108,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search applications"
+          }
+        }
+      }
+    },
+    "Search apps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search apps"
           }
         }
       }
@@ -1013,6 +1266,17 @@
         }
       }
     },
+    "Startup disk usage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startup disk usage"
+          }
+        }
+      }
+    },
     "System Cleanup Helper" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1020,6 +1284,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "System Cleanup Helper"
+          }
+        }
+      }
+    },
+    "The application did not close gracefully. Do you want to force quit it to continue uninstalling?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The application did not close gracefully. Do you want to force quit it to continue uninstalling?"
           }
         }
       }
@@ -1086,6 +1361,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uninstaller"
+          }
+        }
+      }
+    },
+    "com.example.App" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "com.example.App"
           }
         }
       }

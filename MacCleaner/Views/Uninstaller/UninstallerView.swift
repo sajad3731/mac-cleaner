@@ -42,7 +42,7 @@ struct UninstallerView: View {
         .searchable(
             text: Bindable(viewModel).searchText,
             isPresented: $isSearchPresented,
-            prompt: String(localized: "Search applications")
+            prompt: String(localized: "Search apps")
         )
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -60,6 +60,7 @@ struct UninstallerView: View {
                     Label(String(localized: "Refresh"), systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.phase == .loading || viewModel.phase == .uninstalling)
+                .accessibilityHint(String(localized: "Refreshes installed applications list (Command R)"))
             }
         }
         .sheet(
@@ -79,38 +80,43 @@ struct UninstallerView: View {
             )
         }
         .alert(
-            item: Binding(
-                get: { viewModel.runningPrompt },
+            runningAlertTitle,
+            isPresented: Binding(
+                get: { viewModel.runningPrompt != nil },
                 set: { newValue in
-                    if newValue == nil, let pending = viewModel.runningPrompt {
+                    if !newValue, let pending = viewModel.runningPrompt {
                         pending.resolve(.skip)
+                        viewModel.runningPrompt = nil
                     }
-                    viewModel.runningPrompt = newValue
                 }
-            )
+            ),
+            presenting: viewModel.runningPrompt
         ) { prompt in
             if prompt.isForcePhase {
-                return Alert(
-                    title: Text(String(localized: "\(prompt.app.name) is still running")),
-                    message: Text(String(localized: "The application did not close gracefully. Do you want to force quit it to continue uninstalling?")),
-                    primaryButton: .destructive(Text(String(localized: "Force Quit"))) {
-                        prompt.resolve(.forceQuit)
-                    },
-                    secondaryButton: .cancel(Text(String(localized: "Skip App"))) {
-                        prompt.resolve(.skip)
-                    }
-                )
+                Button(String(localized: "Force Quit"), role: .destructive) {
+                    viewModel.runningPrompt = nil
+                    prompt.resolve(.forceQuit)
+                }
+                Button(String(localized: "Skip App"), role: .cancel) {
+                    viewModel.runningPrompt = nil
+                    prompt.resolve(.skip)
+                }
             } else {
-                return Alert(
-                    title: Text(String(localized: "\(prompt.app.name) is currently running")),
-                    message: Text(String(localized: "Quit \(prompt.app.name) before moving it to the Trash?")),
-                    primaryButton: .default(Text(String(localized: "Quit"))) {
-                        prompt.resolve(.quit)
-                    },
-                    secondaryButton: .cancel(Text(String(localized: "Skip App"))) {
-                        prompt.resolve(.skip)
-                    }
-                )
+                Button(String(localized: "Quit")) {
+                    viewModel.runningPrompt = nil
+                    prompt.resolve(.quit)
+                }
+                .keyboardShortcut(.defaultAction)
+                Button(String(localized: "Skip App"), role: .cancel) {
+                    viewModel.runningPrompt = nil
+                    prompt.resolve(.skip)
+                }
+            }
+        } message: { prompt in
+            if prompt.isForcePhase {
+                Text(String(localized: "The application did not close gracefully. Do you want to force quit it to continue uninstalling?"))
+            } else {
+                Text(String(localized: "Quit \(prompt.app.name) before moving it to the Trash?"))
             }
         }
         .alert(
@@ -144,6 +150,7 @@ struct UninstallerView: View {
         }
         .onChange(of: appState.searchFocusRequestID) { _, _ in
             if appState.selectedSection == .uninstaller {
+                appState.pendingSearchFocus = false
                 isSearchPresented = true
             }
         }
@@ -152,11 +159,18 @@ struct UninstallerView: View {
         }
     }
 
+    private var runningAlertTitle: String {
+        guard let prompt = viewModel.runningPrompt else { return "" }
+        return prompt.isForcePhase
+            ? String(localized: "\(prompt.app.name) is still running")
+            : String(localized: "\(prompt.app.name) is currently running")
+    }
+
     private var mainContentView: some View {
         VStack(spacing: 0) {
             HSplitView {
                 appListPane
-                    .frame(minWidth: 280, idealWidth: 330)
+                    .frame(minWidth: 300, idealWidth: 340, maxWidth: 420)
 
                 LeftoverTreeView(
                     selectedApps: viewModel.selectedApps,
@@ -167,12 +181,15 @@ struct UninstallerView: View {
                         viewModel.toggleLeftover(appID: appID, leftoverID: leftoverID, isSelected: isSelected)
                     }
                 )
-                .frame(minWidth: 320)
+                .frame(minWidth: 280, idealWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
 
             bottomGlassBar
+                .frame(minWidth: 0, maxWidth: .infinity)
                 .padding()
         }
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var appListPane: some View {
@@ -193,6 +210,7 @@ struct UninstallerView: View {
                     Image(systemName: "shippingbox")
                         .font(.system(size: 32))
                         .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                     Text(
                         viewModel.searchText.isEmpty
                             ? String(localized: "No third-party applications found.")
@@ -248,6 +266,7 @@ struct UninstallerView: View {
                 .disabled(viewModel.selectedApps.isEmpty)
                 .accessibilityLabel(String(localized: "Uninstall selected applications"))
                 .accessibilityValue(viewModel.totalSelectedBytes.formatted(.byteCount(style: .file)))
+                .accessibilityHint(String(localized: "Opens uninstall confirmation (Command Delete)"))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -264,6 +283,10 @@ struct UninstallerView: View {
         if appState.pendingUninstallerRefresh {
             appState.pendingUninstallerRefresh = false
             viewModel.refreshInventory()
+        }
+        if appState.pendingSearchFocus {
+            appState.pendingSearchFocus = false
+            isSearchPresented = true
         }
     }
 }

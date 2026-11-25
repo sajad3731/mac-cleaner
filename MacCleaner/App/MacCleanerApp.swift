@@ -10,6 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         appState?.applyDockIconPolicy()
         NSWindow.allowsAutomaticWindowTabbing = false
+        if appState?.settings.showDockIcon ?? true {
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -49,6 +52,7 @@ struct MacCleanerApp: App {
                     appState.triggerScanOrRefresh()
                 }
                 .keyboardShortcut("r", modifiers: .command)
+                .disabled(!appState.canTriggerScanOrRefresh)
 
                 Button(appState.selectedSection == .cleanup
                        ? String(localized: "Clean Selected")
@@ -56,12 +60,15 @@ struct MacCleanerApp: App {
                     appState.triggerPrimaryDestructiveAction()
                 }
                 .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(!appState.canTriggerPrimaryDestructiveAction)
 
                 Button(String(localized: "Search")) {
                     appState.selectedSection = .uninstaller
+                    appState.pendingSearchFocus = true
                     appState.searchFocusRequestID = UUID()
                 }
                 .keyboardShortcut("f", modifiers: .command)
+                .disabled(appState.isAnyModalPresented)
             }
         }
 

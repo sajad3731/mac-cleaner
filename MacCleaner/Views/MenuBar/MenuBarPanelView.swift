@@ -21,6 +21,19 @@ struct MenuBarPanelView: View {
             .padding(14)
         }
         .frame(width: 300)
+        .overlay {
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(.tint.opacity(0.08))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(.tint, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                    }
+                    .padding(6)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .onAppear {
             appState.refreshSystemState()
         }
@@ -114,6 +127,7 @@ struct MenuBarPanelView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glass)
+                .accessibilityHint(String(localized: "Opens the main window and starts scanning for junk files"))
 
                 Button {
                     appState.pendingCleanupConfirmation = true
@@ -124,6 +138,7 @@ struct MenuBarPanelView: View {
                 }
                 .buttonStyle(.glassProminent)
                 .disabled((appState.lastScanJunkBytes ?? 0) <= 0)
+                .accessibilityHint(String(localized: "Opens cleanup confirmation in the main window"))
             }
         }
         .padding(10)
@@ -155,15 +170,36 @@ struct MenuBarPanelView: View {
     }
 
     private func menuButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        MenuBarActionRow(title: title, systemImage: systemImage, action: action)
+    }
+}
+
+private struct MenuBarActionRow: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
         Button(action: action) {
-            HStack {
-                Label(title, systemImage: systemImage)
+            HStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .frame(width: 18, alignment: .center)
+                    .accessibilityHidden(true)
+                Text(title)
                 Spacer()
             }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isHovered ? Color.primary.opacity(0.08) : Color.clear)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .onHover { hovering in
+            isHovered = hovering
+        }
     }
 }

@@ -17,6 +17,7 @@ struct LeftoverTreeView: View {
                 Image(systemName: "sidebar.right")
                     .font(.system(size: 32))
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 Text(String(localized: "Select an application to inspect its leftover files."))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -28,74 +29,97 @@ struct LeftoverTreeView: View {
         } else {
             List {
                 ForEach(selectedApps) { app in
-                    let appLeftovers = leftoversByAppID[app.id] ?? []
+                    let maybeLeftovers = leftoversByAppID[app.id]
                     Section {
                         // App bundle row itself
                         HStack(spacing: 10) {
                             Image(systemName: "app.dashed")
                                 .foregroundStyle(.tint)
                                 .frame(width: 20)
+                                .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(app.bundleURL.lastPathComponent)
                                     .font(.subheadline.weight(.medium))
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
                                 Text(abbreviatedPath(app.bundleURL.path))
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
+                                    .help(app.bundleURL.path)
                             }
-                            Spacer()
+                            Spacer(minLength: 8)
                             confidenceBadge(.high)
                             Text(app.bundleSizeBytes.formatted(.byteCount(style: .file)))
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .frame(minWidth: 68, alignment: .trailing)
                         }
+                        .accessibilityElement(children: .combine)
 
-                        if appLeftovers.isEmpty {
-                            Text(String(localized: "No leftover support files found."))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            let grouped = Dictionary(grouping: appLeftovers, by: \.category)
-                            ForEach(LeftoverCategory.allCases) { category in
-                                if let categoryItems = grouped[category], !categoryItems.isEmpty {
-                                    let catKey = "\(app.id):\(category.id)"
-                                    DisclosureGroup(
-                                        isExpanded: Binding(
-                                            get: { !collapsedCategories.contains(catKey) },
-                                            set: { expanded in
-                                                if expanded {
-                                                    collapsedCategories.remove(catKey)
-                                                } else {
-                                                    collapsedCategories.insert(catKey)
+                        if let appLeftovers = maybeLeftovers {
+                            if appLeftovers.isEmpty {
+                                Text(String(localized: "No leftover support files found."))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                let grouped = Dictionary(grouping: appLeftovers, by: \.category)
+                                ForEach(LeftoverCategory.allCases) { category in
+                                    if let categoryItems = grouped[category], !categoryItems.isEmpty {
+                                        let catKey = "\(app.id):\(category.id)"
+                                        DisclosureGroup(
+                                            isExpanded: Binding(
+                                                get: { !collapsedCategories.contains(catKey) },
+                                                set: { expanded in
+                                                    if expanded {
+                                                        collapsedCategories.remove(catKey)
+                                                    } else {
+                                                        collapsedCategories.insert(catKey)
+                                                    }
                                                 }
+                                            )
+                                        ) {
+                                            ForEach(categoryItems) { item in
+                                                leftoverItemRow(item, appID: app.id)
                                             }
-                                        )
-                                    ) {
-                                        ForEach(categoryItems) { item in
-                                            leftoverItemRow(item, appID: app.id)
-                                        }
-                                    } label: {
-                                        HStack {
-                                            Text(category.title)
-                                                .font(.subheadline.weight(.semibold))
-                                            Spacer()
-                                            let sum = categoryItems.filter(\.isSelected).reduce(Int64(0)) { $0 + $1.sizeBytes }
-                                            Text(sum.formatted(.byteCount(style: .file)))
-                                                .font(.caption.monospacedDigit())
-                                                .foregroundStyle(.secondary)
-                                                .contentTransition(reduceMotion ? .identity : .numericText())
+                                        } label: {
+                                            HStack {
+                                                Text(category.title)
+                                                    .font(.subheadline.weight(.semibold))
+                                                Spacer()
+                                                let sum = categoryItems.filter(\.isSelected).reduce(Int64(0)) { $0 + $1.sizeBytes }
+                                                Text(sum.formatted(.byteCount(style: .file)))
+                                                    .font(.caption.monospacedDigit())
+                                                    .foregroundStyle(.secondary)
+                                                    .lineLimit(1)
+                                                    .fixedSize(horizontal: true, vertical: false)
+                                                    .contentTransition(reduceMotion ? .identity : .numericText())
+                                            }
                                         }
                                     }
                                 }
                             }
+                        } else {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                    .controlSize(.small)
+                                Text(String(localized: "Scanning leftovers…"))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     } header: {
-                        HStack {
+                        HStack(spacing: 6) {
                             Text(app.name)
+                                .lineLimit(1)
                             if let bundleID = app.bundleIdentifier {
                                 Text("(\(bundleID))")
                                     .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
                             }
                         }
                     }
@@ -117,17 +141,28 @@ struct LeftoverTreeView: View {
             }
             .toggleStyle(.checkbox)
             .accessibilityLabel(String(localized: "Select \(item.displayName)"))
+            .accessibilityValue(
+                item.kind == .packageReceipt
+                    ? abbreviatedPath(item.path)
+                    : "\(item.sizeBytes.formatted(.byteCount(style: .file))), \(abbreviatedPath(item.path))"
+            )
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(item.displayName)
                         .font(.subheadline)
                         .lineLimit(1)
+                        .truncationMode(.middle)
 
                     if item.requiresHelper {
                         Label(String(localized: "Root"), systemImage: helperStatus == .installed ? "key" : "lock.fill")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
+                            .help(
+                                helperStatus == .installed
+                                    ? String(localized: "Managed by the privileged helper.")
+                                    : String(localized: "Requires the privileged helper to remove.")
+                            )
                     }
                 }
                 Text(abbreviatedPath(item.path))
@@ -135,9 +170,10 @@ struct LeftoverTreeView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .help(item.path)
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
             confidenceBadge(item.confidence)
 
@@ -145,6 +181,8 @@ struct LeftoverTreeView: View {
                 Text(item.sizeBytes.formatted(.byteCount(style: .file)))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .frame(minWidth: 68, alignment: .trailing)
             }
         }
@@ -155,9 +193,12 @@ struct LeftoverTreeView: View {
         Text(confidence == .high ? String(localized: "High") : String(localized: "Low"))
             .font(.caption2.weight(.medium))
             .foregroundStyle(confidence == .high ? Color.accentColor : .secondary)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .glassEffect(.regular, in: Capsule())
+            .background(
+                confidence == .high ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.14),
+                in: Capsule()
+            )
             .accessibilityLabel(
                 confidence == .high
                     ? String(localized: "High confidence match")
