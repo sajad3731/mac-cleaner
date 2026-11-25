@@ -201,84 +201,7 @@ public actor UninstallerService {
 
             let checkedLeftovers = plan.leftovers.filter(\.isSelected)
 
-            // 3. Boot out user LaunchAgents
-            for leftover in checkedLeftovers where leftover.kind == .userLaunchAgent {
-                if dryRun {
-                    await logger.log(
-                        action: "BOOTOUT_AGENT",
-                        path: leftover.path,
-                        reason: "Dry run: would boot out gui/\(uid) agent"
-                    )
-                    succeeded.append(
-                        UninstallOutcomeItem(
-                            displayName: leftover.displayName,
-                            path: leftover.path,
-                            kind: .launchAgent,
-                            status: .dryRun
-                        )
-                    )
-                } else {
-                    do {
-                        try runtime.bootoutUserAgent(uid: uid, plistPath: leftover.path)
-                        await logger.log(action: "BOOTOUT_AGENT", path: leftover.path)
-                        succeeded.append(
-                            UninstallOutcomeItem(
-                                displayName: leftover.displayName,
-                                path: leftover.path,
-                                kind: .launchAgent,
-                                status: .bootedOut
-                            )
-                        )
-                    } catch {
-                        await logger.log(action: "BOOTOUT_WARN", path: leftover.path, reason: error.localizedDescription)
-                    }
-                }
-            }
-
-            // 4. Boot out system LaunchDaemons (via helper)
-            for leftover in checkedLeftovers where leftover.kind == .systemLaunchDaemon {
-                if dryRun {
-                    await logger.log(
-                        action: "BOOTOUT_DAEMON",
-                        path: leftover.path,
-                        reason: "Dry run: would boot out daemon via helper"
-                    )
-                    succeeded.append(
-                        UninstallOutcomeItem(
-                            displayName: leftover.displayName,
-                            path: leftover.path,
-                            kind: .launchDaemon,
-                            status: .dryRun
-                        )
-                    )
-                } else {
-                    do {
-                        try await helperClient.bootoutLaunchDaemon(plistPath: leftover.path, dryRun: false)
-                        await logger.log(action: "BOOTOUT_DAEMON", path: leftover.path)
-                        succeeded.append(
-                            UninstallOutcomeItem(
-                                displayName: leftover.displayName,
-                                path: leftover.path,
-                                kind: .launchDaemon,
-                                status: .bootedOut
-                            )
-                        )
-                    } catch {
-                        let reason = error.localizedDescription
-                        await logger.log(action: "SKIPPED", path: leftover.path, reason: reason)
-                        failed.append(
-                            UninstallOutcomeItem(
-                                displayName: leftover.displayName,
-                                path: leftover.path,
-                                kind: .launchDaemon,
-                                status: .failed(reason: reason)
-                            )
-                        )
-                    }
-                }
-            }
-
-            // 5. Move app bundle to Trash
+            // 3. Move app bundle to Trash first; everything else depends on it succeeding.
             if dryRun {
                 await logger.log(
                     action: "TRASH_APP",
@@ -333,6 +256,90 @@ public actor UninstallerService {
                             status: .failed(reason: reason)
                         )
                     )
+                    // Keep launch items, leftovers, and receipts: the app is still installed.
+                    await logger.log(
+                        action: "KEPT",
+                        path: app.bundleURL.path,
+                        reason: "App could not be moved to Trash; its leftovers and launch items were left untouched."
+                    )
+                    continue
+                }
+            }
+
+            // 4. Boot out LaunchAgents (user and /Library) in the user's gui domain
+            for leftover in checkedLeftovers where leftover.kind == .userLaunchAgent || leftover.kind == .systemLaunchAgent {
+                if dryRun {
+                    await logger.log(
+                        action: "BOOTOUT_AGENT",
+                        path: leftover.path,
+                        reason: "Dry run: would boot out gui/\(uid) agent"
+                    )
+                    succeeded.append(
+                        UninstallOutcomeItem(
+                            displayName: leftover.displayName,
+                            path: leftover.path,
+                            kind: .launchAgent,
+                            status: .dryRun
+                        )
+                    )
+                } else {
+                    do {
+                        try runtime.bootoutUserAgent(uid: uid, plistPath: leftover.path)
+                        await logger.log(action: "BOOTOUT_AGENT", path: leftover.path)
+                        succeeded.append(
+                            UninstallOutcomeItem(
+                                displayName: leftover.displayName,
+                                path: leftover.path,
+                                kind: .launchAgent,
+                                status: .bootedOut
+                            )
+                        )
+                    } catch {
+                        await logger.log(action: "BOOTOUT_WARN", path: leftover.path, reason: error.localizedDescription)
+                    }
+                }
+            }
+
+            // 5. Boot out system LaunchDaemons (via helper)
+            for leftover in checkedLeftovers where leftover.kind == .systemLaunchDaemon {
+                if dryRun {
+                    await logger.log(
+                        action: "BOOTOUT_DAEMON",
+                        path: leftover.path,
+                        reason: "Dry run: would boot out daemon via helper"
+                    )
+                    succeeded.append(
+                        UninstallOutcomeItem(
+                            displayName: leftover.displayName,
+                            path: leftover.path,
+                            kind: .launchDaemon,
+                            status: .dryRun
+                        )
+                    )
+                } else {
+                    do {
+                        try await helperClient.bootoutLaunchDaemon(plistPath: leftover.path, dryRun: false)
+                        await logger.log(action: "BOOTOUT_DAEMON", path: leftover.path)
+                        succeeded.append(
+                            UninstallOutcomeItem(
+                                displayName: leftover.displayName,
+                                path: leftover.path,
+                                kind: .launchDaemon,
+                                status: .bootedOut
+                            )
+                        )
+                    } catch {
+                        let reason = error.localizedDescription
+                        await logger.log(action: "SKIPPED", path: leftover.path, reason: reason)
+                        failed.append(
+                            UninstallOutcomeItem(
+                                displayName: leftover.displayName,
+                                path: leftover.path,
+                                kind: .launchDaemon,
+                                status: .failed(reason: reason)
+                            )
+                        )
+                    }
                 }
             }
 

@@ -87,13 +87,33 @@ public struct PathPolicy: Sendable {
             "\(homeDirectory)/Library/Caches/go-build",
             "\(homeDirectory)/Library/Containers/com.apple.mail/Data/Library/Mail Downloads",
             "\(homeDirectory)/Downloads",
-            "\(homeDirectory)/.Trash",
-            "/Volumes"
+            "\(homeDirectory)/.Trash"
         ]
+        roots.append(contentsOf: Self.volumeTrashRoots())
         if let darwinUserCache = Self.darwinUserCacheDirectory() {
             roots.append(darwinUserCache)
         }
         return roots.map(Self.cleanLexicalPath)
+    }
+
+    /// Per-volume Trash folders of the current user (`/Volumes/<volume>/.Trashes/<uid>`).
+    /// Only these are allowed on external volumes, never the volumes themselves.
+    /// Symlinked entries (such as the boot volume's alias in /Volumes) are skipped.
+    public static func volumeTrashRoots(
+        volumesDirectory: String = "/Volumes",
+        uid: uid_t = getuid()
+    ) -> [String] {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: volumesDirectory) else {
+            return []
+        }
+        var roots: [String] = []
+        for name in names where !name.hasPrefix(".") {
+            let volume = "\(volumesDirectory)/\(name)"
+            var st = stat()
+            guard lstat(volume, &st) == 0, (st.st_mode & S_IFMT) == S_IFDIR else { continue }
+            roots.append(cleanLexicalPath("\(volume)/.Trashes/\(uid)"))
+        }
+        return roots
     }
 
     public var userAllowedUninstallerRoots: [String] {
@@ -108,6 +128,7 @@ public struct PathPolicy: Sendable {
             "\(homeDirectory)/Library/Preferences",
             "\(homeDirectory)/Library/Saved Application State",
             "\(homeDirectory)/Library/Containers",
+            "\(homeDirectory)/Library/Application Scripts",
             "\(homeDirectory)/Library/Group Containers",
             "\(homeDirectory)/Library/Logs",
             "\(homeDirectory)/Library/LaunchAgents"

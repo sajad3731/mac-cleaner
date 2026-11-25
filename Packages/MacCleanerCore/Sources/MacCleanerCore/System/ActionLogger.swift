@@ -4,7 +4,7 @@ import MacCleanerShared
 public actor ActionLogger {
     public let logFileURL: URL
     private let isDryRun: Bool
-    private var lines: [String] = []
+    private let fileHandle: FileHandle
     private let isoFormatter: ISO8601DateFormatter
 
     public init(
@@ -37,8 +37,13 @@ public actor ActionLogger {
 
         let modeTag = isDryRun ? "DRY-RUN" : "LIVE"
         let header = "[\(formatter.string(from: date))] === \(AppConstants.displayName) \(operationName) (\(modeTag)) ==="
-        self.lines = [header]
         try (header + "\n").write(to: logFileURL, atomically: true, encoding: .utf8)
+        self.fileHandle = try FileHandle(forWritingTo: logFileURL)
+        try fileHandle.seekToEnd()
+    }
+
+    deinit {
+        try? fileHandle.close()
     }
 
     public func log(action: String, path: String, bytes: Int64 = 0, reason: String? = nil) {
@@ -46,17 +51,21 @@ public actor ActionLogger {
         let prefix = isDryRun ? "[DRY-RUN] " : ""
         let sizeText = bytes > 0 ? " (\(bytes) bytes)" : ""
         let reasonText = reason.map { " — \($0)" } ?? ""
-        lines.append("[\(timestamp)] \(prefix)\(action): \(path)\(sizeText)\(reasonText)")
+        // Written immediately so the audit trail survives a cancelled run or a crash.
+        append("[\(timestamp)] \(prefix)\(action): \(path)\(sizeText)\(reasonText)")
     }
 
     public func logSummary(_ summary: String) throws {
         let timestamp = isoFormatter.string(from: Date())
-        lines.append("[\(timestamp)] SUMMARY: \(summary)")
+        append("[\(timestamp)] SUMMARY: \(summary)")
         try flush()
     }
 
     public func flush() throws {
-        let content = lines.joined(separator: "\n") + "\n"
-        try content.write(to: logFileURL, atomically: true, encoding: .utf8)
+        try fileHandle.synchronize()
+    }
+
+    private func append(_ line: String) {
+        try? fileHandle.write(contentsOf: Data((line + "\n").utf8))
     }
 }

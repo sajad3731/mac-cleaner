@@ -139,6 +139,47 @@ public struct LeftoverFinder: Sendable {
                 }
             }
 
+            // 3b. ~/Library/Application Scripts/<bundleID> and <bundleID>.* (every sandboxed app has one)
+            let scriptsDir = "\(userLib)/Application Scripts"
+            for child in listDirectChildren(of: scriptsDir) {
+                let filename = child.lastPathComponent
+                if filename == bundleID || filename.hasPrefix("\(bundleID).") {
+                    if let item = makeFileLeftover(
+                        appID: app.id,
+                        category: .containers,
+                        kind: .userApplicationScripts,
+                        confidence: .high,
+                        requiresHelper: false,
+                        path: child.path,
+                        policy: policy,
+                        allowedRoots: allowedUserRoots
+                    ) {
+                        appendIfUnique(item)
+                    }
+                }
+            }
+
+            // 3c. ~/Library/Group Containers/group.<bundleID> and group.<bundleID>.*
+            let groupDir = "\(userLib)/Group Containers"
+            let groupID = "group.\(bundleID)"
+            for child in listDirectChildren(of: groupDir) {
+                let filename = child.lastPathComponent
+                if filename == groupID || filename.hasPrefix("\(groupID).") {
+                    if let item = makeFileLeftover(
+                        appID: app.id,
+                        category: .containers,
+                        kind: .userGroupContainer,
+                        confidence: .high,
+                        requiresHelper: false,
+                        path: child.path,
+                        policy: policy,
+                        allowedRoots: allowedUserRoots
+                    ) {
+                        appendIfUnique(item)
+                    }
+                }
+            }
+
             // 4. ~/Library/LaunchAgents/*<bundleID>*.plist
             let userAgentsDir = "\(userLib)/LaunchAgents"
             for child in listDirectChildren(of: userAgentsDir) {

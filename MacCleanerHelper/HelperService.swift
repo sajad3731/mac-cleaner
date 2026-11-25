@@ -47,7 +47,23 @@ final class HelperService: NSObject, MacCleanerHelperProtocol, @unchecked Sendab
         dryRun: Bool,
         reply: @escaping @Sendable (Data?, NSError?) -> Void
     ) {
-        let items = validator.moveToUserTrash(path: path, uid: uid, dryRun: dryRun)
+        // Trust the kernel-reported caller, not the argument: items only ever go
+        // to the Trash of the user who owns the connecting app process.
+        guard let callerUID = NSXPCConnection.current()?.effectiveUserIdentifier,
+              callerUID == uid else {
+            encodeReport(
+                items: [
+                    HelperOperationItemResult(
+                        path: path,
+                        status: .skipped,
+                        reason: HelperValidationError.invalidUID.localizedDescription
+                    )
+                ],
+                reply: reply
+            )
+            return
+        }
+        let items = validator.moveToUserTrash(path: path, uid: callerUID, dryRun: dryRun)
         encodeReport(items: items, reply: reply)
     }
 

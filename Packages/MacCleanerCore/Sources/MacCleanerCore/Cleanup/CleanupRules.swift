@@ -38,8 +38,33 @@ public struct RunningAppSnapshot: Sendable {
         if bundleIdentifiers.contains(lowerName) || appNames.contains(lowerName) {
             return true
         }
+        // Vendor-named cache folders (e.g. ~/Library/Caches/Google holds Chrome's cache).
+        if let prefixes = Self.vendorCacheFolderBundlePrefixes[lowerName] {
+            return bundleIdentifiers.contains { running in
+                prefixes.contains { running.hasPrefix($0) }
+            }
+        }
         return false
     }
+
+    /// Cache folders named after a vendor rather than an app, mapped to the
+    /// bundle ID prefixes of the apps that write into them (all lowercased).
+    static let vendorCacheFolderBundlePrefixes: [String: [String]] = [
+        "google": ["com.google."],
+        "mozilla": ["org.mozilla."],
+        "firefox": ["org.mozilla."],
+        "bravesoftware": ["com.brave."],
+        "microsoft": ["com.microsoft."],
+        "microsoft edge": ["com.microsoft.edgemac"],
+        "vivaldi": ["com.vivaldi."],
+        "com.operasoftware.opera": ["com.operasoftware."],
+        "jetbrains": ["com.jetbrains."],
+        "adobe": ["com.adobe."],
+        "zoom.us": ["us.zoom."],
+        "telegram desktop": ["com.tdesktop.", "ru.keepcoder.telegram"],
+        "discord": ["com.hnc.discord"],
+        "spotify": ["com.spotify."]
+    ]
 }
 
 public struct UnavailableSimulatorsSummary: Sendable, Equatable {

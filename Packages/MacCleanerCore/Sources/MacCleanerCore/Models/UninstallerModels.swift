@@ -87,6 +87,7 @@ public enum LeftoverKind: String, Sendable {
     case userByHostPreferences
     case userSavedState
     case userContainer
+    case userApplicationScripts
     case userGroupContainer
     case userLogs
     case userLaunchAgent

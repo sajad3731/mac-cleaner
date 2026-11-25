@@ -10,12 +10,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         appState?.applyDockIconPolicy()
         NSWindow.allowsAutomaticWindowTabbing = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            MenuBarDropInstaller.installIfNeeded { urls in
-                self?.appState?.handleDroppedFileURLs(urls)
-                self?.openMainWindowAction?()
-            }
-        }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
