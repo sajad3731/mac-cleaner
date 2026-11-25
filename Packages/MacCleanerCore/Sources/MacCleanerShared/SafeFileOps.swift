@@ -77,8 +77,10 @@ public enum SafeFileOps {
             guard let values = try? entry.resourceValues(forKeys: sizeResourceKeys) else {
                 continue
             }
+            // The enumerator never follows symlinks. Calling skipDescendants() here would
+            // skip the rest of the *parent* directory (framework bundles put their
+            // `Versions` folder after the symlinks), undercounting app sizes badly.
             if values.isSymbolicLink == true {
-                enumerator?.skipDescendants()
                 continue
             }
             if values.isRegularFile == true {
@@ -90,6 +92,39 @@ public enum SafeFileOps {
             }
         }
         return total
+    }
+
+    /// Whether the current user lacks the permissions to rename `path` into their Trash.
+    ///
+    /// A rename needs write access to the parent directory; when the parent has the sticky
+    /// bit the user must also own the item or the parent; and moving a *directory* to a new
+    /// parent also needs write access to the directory itself (its `..` entry changes).
+    /// That last rule is why a `root:admin 755` app in `/Applications` cannot be trashed
+    /// by an admin user even though `/Applications` itself is group-writable.
+    public static func requiresPrivilegeToMove(atPath path: String, uid: uid_t = getuid()) -> Bool {
+        var st = stat()
+        guard lstat(path, &st) == 0 else { return false }
+        if uid == 0 { return false }
+
+        let parent = (path as NSString).deletingLastPathComponent
+        if access(parent, W_OK) != 0 {
+            return true
+        }
+        var parentStat = stat()
+        if lstat(parent, &parentStat) == 0,
+           (parentStat.st_mode & S_ISVTX) != 0,
+           st.st_uid != uid,
+           parentStat.st_uid != uid {
+            return true
+        }
+        if (st.st_mode & S_IFMT) == S_IFDIR, access(path, W_OK) != 0 {
+            return true
+        }
+        let userImmutable = UInt32(UF_IMMUTABLE) | UInt32(UF_APPEND)
+        if (st.st_flags & userImmutable) != 0, st.st_uid != uid {
+            return true
+        }
+        return false
     }
 
     /// Safely deletes an item or only the contents of a directory after re-validating PathPolicy right before acting.

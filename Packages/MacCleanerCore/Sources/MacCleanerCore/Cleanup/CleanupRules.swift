@@ -1443,8 +1443,8 @@ public enum CleanupRuleEvaluator {
         while let entry = enumerator.nextObject() as? URL {
             if Task.isCancelled { break }
             guard let values = try? entry.resourceValues(forKeys: Set(keys)) else { continue }
+            // Symlinks are never followed; skipDescendants() here would skip the parent's remaining entries.
             if values.isSymbolicLink == true {
-                enumerator.skipDescendants()
                 continue
             }
             if values.isRegularFile == true,
