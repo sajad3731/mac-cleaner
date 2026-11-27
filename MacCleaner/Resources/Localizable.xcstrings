@@ -45,6 +45,28 @@
         }
       }
     },
+    "Already deleted · leftovers only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already deleted · leftovers only"
+          }
+        }
+      }
+    },
+    "Already deleted; their leftovers are still on this Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already deleted; their leftovers are still on this Mac."
+          }
+        }
+      }
+    },
     "App Store" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52,6 +74,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App Store"
+          }
+        }
+      }
+    },
+    "App already deleted · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App already deleted · %@"
           }
         }
       }
@@ -540,6 +573,17 @@
         }
       }
     },
+    "Looking for leftovers of deleted apps…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking for leftovers of deleted apps…"
+          }
+        }
+      }
+    },
     "Low" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -965,6 +1009,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove"
+          }
+        }
+      }
+    },
+    "Removed Apps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed Apps"
           }
         }
       }
@@ -1405,6 +1460,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "System Cleanup Helper"
+          }
+        }
+      }
+    },
+    "The app is already deleted. Uncheck to keep its leftovers." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app is already deleted. Uncheck to keep its leftovers."
           }
         }
       }

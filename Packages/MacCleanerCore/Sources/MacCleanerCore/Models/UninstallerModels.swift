@@ -24,6 +24,9 @@ public struct InstalledApp: Identifiable, Hashable, Sendable {
     /// True when the bundle cannot be moved by the current user (for example a root-owned
     /// `/Applications` bundle) and needs one administrator authorization.
     public let requiresAdminToRemove: Bool
+    /// The app itself is already gone; only its leftovers remain. `bundleURL` is where it
+    /// probably lived and is never touched.
+    public let isRemoved: Bool
 
     public init(
         name: String,
@@ -37,9 +40,11 @@ public struct InstalledApp: Identifiable, Hashable, Sendable {
         teamIdentifier: String?,
         entitlementTeamIdentifier: String? = nil,
         applicationGroups: [String] = [],
-        requiresAdminToRemove: Bool = false
+        requiresAdminToRemove: Bool = false,
+        isRemoved: Bool = false
     ) {
-        self.id = bundleURL.path
+        // A removed app's guessed location may be taken by a different, installed app.
+        self.id = isRemoved ? "removed:\(bundleIdentifier ?? bundleURL.path)" : bundleURL.path
         self.name = name
         self.bundleFilename = bundleFilename
         self.bundleIdentifier = bundleIdentifier
@@ -52,6 +57,7 @@ public struct InstalledApp: Identifiable, Hashable, Sendable {
         self.entitlementTeamIdentifier = entitlementTeamIdentifier
         self.applicationGroups = applicationGroups
         self.requiresAdminToRemove = requiresAdminToRemove
+        self.isRemoved = isRemoved
     }
 }
 

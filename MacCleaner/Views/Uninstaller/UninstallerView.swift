@@ -220,7 +220,7 @@ struct UninstallerView: View {
                     Spacer()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if viewModel.filteredAndSortedApps.isEmpty {
+            } else if viewModel.filteredAndSortedApps.isEmpty && viewModel.filteredAndSortedRemovedApps.isEmpty {
                 VStack(spacing: 10) {
                     Spacer()
                     Image(systemName: "shippingbox")
@@ -240,20 +240,58 @@ struct UninstallerView: View {
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(viewModel.filteredAndSortedApps) { app in
-                    AppRowView(
-                        app: app,
-                        totalBytes: viewModel.totalSizeForDisplay(app: app),
-                        isSelected: viewModel.selectedAppIDs.contains(app.id),
-                        reduceMotion: reduceMotion,
-                        onToggle: { isSelected in
-                            viewModel.toggleAppSelection(app, isSelected: isSelected)
+                List {
+                    Section {
+                        ForEach(viewModel.filteredAndSortedApps) { app in
+                            appRow(app)
                         }
-                    )
+                    } header: {
+                        if !viewModel.removedApps.isEmpty {
+                            Text(String(localized: "Installed"))
+                        }
+                    }
+
+                    if !viewModel.filteredAndSortedRemovedApps.isEmpty {
+                        Section {
+                            ForEach(viewModel.filteredAndSortedRemovedApps) { app in
+                                appRow(app)
+                            }
+                        } header: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(String(localized: "Removed Apps"))
+                                Text(String(localized: "Already deleted; their leftovers are still on this Mac."))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .textCase(nil)
+                            }
+                        }
+                    } else if viewModel.isFindingRemovedApps && viewModel.searchText.isEmpty {
+                        Section {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                    .controlSize(.small)
+                                Text(String(localized: "Looking for leftovers of deleted apps…"))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                 }
                 .listStyle(.inset)
             }
         }
+    }
+
+    private func appRow(_ app: InstalledApp) -> some View {
+        AppRowView(
+            app: app,
+            totalBytes: viewModel.totalSizeForDisplay(app: app),
+            isSelected: viewModel.selectedAppIDs.contains(app.id),
+            reduceMotion: reduceMotion,
+            onToggle: { isSelected in
+                viewModel.toggleAppSelection(app, isSelected: isSelected)
+            }
+        )
     }
 
     private var bottomGlassBar: some View {

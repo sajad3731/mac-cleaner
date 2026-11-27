@@ -44,16 +44,17 @@ struct LeftoverTreeView: View {
                                 EmptyView()
                             }
                             .toggleStyle(.checkbox)
-                            .accessibilityLabel(String(localized: "Select \(app.bundleURL.lastPathComponent)"))
-                            .help(String(localized: "The app is moved to the Trash. Uncheck to keep the app and deselect it."))
+                            .accessibilityLabel(String(localized: "Select \(app.isRemoved ? app.name : app.bundleURL.lastPathComponent)"))
+                            .help(
+                                app.isRemoved
+                                    ? String(localized: "The app is already deleted. Uncheck to keep its leftovers.")
+                                    : String(localized: "The app is moved to the Trash. Uncheck to keep the app and deselect it.")
+                            )
 
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: app.bundleURL.path))
-                                .resizable()
-                                .frame(width: 18, height: 18)
-                                .accessibilityHidden(true)
+                            AppIconView(app: app, size: 18)
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 6) {
-                                    Text(app.bundleURL.lastPathComponent)
+                                    Text(app.isRemoved ? app.name : app.bundleURL.lastPathComponent)
                                         .font(.subheadline.weight(.medium))
                                         .lineLimit(1)
                                         .truncationMode(.middle)
@@ -61,21 +62,31 @@ struct LeftoverTreeView: View {
                                         rootLabel
                                     }
                                 }
-                                Text(abbreviatedPath(app.bundleURL.path))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                    .help(app.bundleURL.path)
+                                if app.isRemoved {
+                                    Text(String(localized: "App already deleted · \(app.bundleIdentifier ?? "")"))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                } else {
+                                    Text(abbreviatedPath(app.bundleURL.path))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                        .help(app.bundleURL.path)
+                                }
                             }
                             Spacer(minLength: 8)
-                            confidenceBadge(.high)
-                            Text(app.bundleSizeBytes.formatted(.byteCount(style: .file)))
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .frame(minWidth: 68, alignment: .trailing)
+                            if !app.isRemoved {
+                                confidenceBadge(.high)
+                                Text(app.bundleSizeBytes.formatted(.byteCount(style: .file)))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .frame(minWidth: 68, alignment: .trailing)
+                            }
                         }
                         .accessibilityElement(children: .combine)
 

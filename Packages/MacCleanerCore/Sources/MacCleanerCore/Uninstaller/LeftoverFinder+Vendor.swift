@@ -276,7 +276,9 @@ extension LeftoverFinder {
                     let children = isDirectory.boolValue ? listDirectChildren(of: path) : []
                     let namedLikeApp = children.contains { keys.contains(Self.normalizedName($0.lastPathComponent)) }
                     let holdsAppProgram = vendorEvidence.contains(path.lowercased())
-                    guard normalized == token || holdsAppProgram || namedLikeApp else { continue }
+                    // A removed app's name is often a guess: a whole vendor folder (which may hold the
+                    // vendor's other, still installed software) needs stronger evidence than its name.
+                    guard (normalized == token && !app.isRemoved) || holdsAppProgram || namedLikeApp else { continue }
 
                     if isDirectory.boolValue && (holdsAppProgram || namedLikeApp) {
                         for grandchild in children {
@@ -289,7 +291,7 @@ extension LeftoverFinder {
                                 ? bundleItem(grandchildPath, confidence)
                                 : supportItem(grandchildPath, confidence))
                         }
-                    } else {
+                    } else if !app.isRemoved {
                         add(supportItem(path, .low))
                     }
                 }
@@ -297,7 +299,8 @@ extension LeftoverFinder {
         }
 
         // 3. Companion bundles in the Applications folders, proven by team ID (or vendor prefix when unsigned).
-        for directory in applicationDirectories {
+        // A removed app has no signature to prove a team with; other installed apps are never its leftovers.
+        for directory in applicationDirectories where !app.isRemoved {
             for child in listDirectChildren(of: directory) {
                 let ext = child.pathExtension.lowercased()
                 guard ext == "app" || ext == "bundle" else { continue }
@@ -330,7 +333,7 @@ extension LeftoverFinder {
             guard let program = entry.job.programPath else { continue }
             if highRoots.contains(where: { isInside(program, $0) }) {
                 add(launchItem(entry, .high))
-            } else if lowRoots.contains(where: { isInside(program, $0) }) {
+            } else if !app.isRemoved, lowRoots.contains(where: { isInside(program, $0) }) {
                 add(launchItem(entry, .low))
             }
         }

@@ -195,21 +195,24 @@ public actor UninstallerService {
             try Task.checkCancellation()
             let app = plan.app
 
-            do {
-                _ = try policy.validate(path: app.bundleURL.path, context: .applicationBundle(allowedRoots: appRoots))
-            } catch {
-                failed.append(await Self.failure(logger, app.name, app.bundleURL.path, .appBundle, error.localizedDescription))
-                continue
-            }
+            // A removed app has no bundle to validate, quit, or move; only its leftovers are handled.
+            if !app.isRemoved {
+                do {
+                    _ = try policy.validate(path: app.bundleURL.path, context: .applicationBundle(allowedRoots: appRoots))
+                } catch {
+                    failed.append(await Self.failure(logger, app.name, app.bundleURL.path, .appBundle, error.localizedDescription))
+                    continue
+                }
 
-            guard await quitIfRunning(app, dryRun: dryRun, runtime: runtime, logger: logger, promptRunningApp: promptRunningApp) else {
-                failed.append(await Self.failure(logger, app.name, app.bundleURL.path, .appBundle, "Application is still running; uninstall was skipped."))
-                continue
+                guard await quitIfRunning(app, dryRun: dryRun, runtime: runtime, logger: logger, promptRunningApp: promptRunningApp) else {
+                    failed.append(await Self.failure(logger, app.name, app.bundleURL.path, .appBundle, "Application is still running; uninstall was skipped."))
+                    continue
+                }
             }
             acceptedApps.append(app)
 
             let bundlePath = PathPolicy.cleanLexicalPath(app.bundleURL.path)
-            if seenTargetPaths.insert(bundlePath.lowercased()).inserted {
+            if !app.isRemoved, seenTargetPaths.insert(bundlePath.lowercased()).inserted {
                 fileTargets.append(FileTarget(displayName: app.name, path: bundlePath, kind: .appBundle, estimatedBytes: app.bundleSizeBytes))
             }
 
@@ -416,7 +419,13 @@ public actor UninstallerService {
         }
 
         // An app counts as uninstalled only when its bundle is really gone from disk.
+        // A removed app counts once none of its leftovers failed.
+        let failedPaths = Set(failed.map(\.path))
         let completedApps = acceptedApps.filter { app in
+            if app.isRemoved {
+                let plan = plans.first { $0.app.id == app.id }
+                return !(plan?.leftovers ?? []).contains { $0.isSelected && failedPaths.contains($0.path) }
+            }
             if dryRun { return !failed.contains { $0.kind == .appBundle && $0.path == app.bundleURL.path } }
             var st = stat()
             return lstat(app.bundleURL.path, &st) != 0

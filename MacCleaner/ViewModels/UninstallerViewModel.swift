@@ -37,6 +37,9 @@ public final class UninstallerViewModel {
 
     public var phase: Phase = .idle
     public var apps: [InstalledApp] = []
+    /// Apps already deleted without their leftovers; only the leftovers can be removed.
+    public var removedApps: [InstalledApp] = []
+    public var isFindingRemovedApps = false
     public var selectedAppIDs: Set<String> = []
     public var leftoversByAppID: [String: [LeftoverItem]] = [:]
     public var searchText = ""
@@ -48,6 +51,7 @@ public final class UninstallerViewModel {
     private let inventory = AppInventory()
     private let receiptProvider = CachedPackageReceiptProvider()
     private let leftoverFinder: LeftoverFinder
+    private let removedAppFinder = RemovedAppFinder()
     private let uninstallerService = UninstallerService()
     /// Leftover scans in flight, by app ID. Uninstall waits for them: a plan built while a scan
     /// is still running would move the app to the Trash without any of its leftovers.
@@ -72,12 +76,20 @@ public final class UninstallerViewModel {
     }
 
     public var filteredAndSortedApps: [InstalledApp] {
+        filteredAndSorted(apps)
+    }
+
+    public var filteredAndSortedRemovedApps: [InstalledApp] {
+        filteredAndSorted(removedApps)
+    }
+
+    private func filteredAndSorted(_ list: [InstalledApp]) -> [InstalledApp] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let filtered: [InstalledApp]
         if query.isEmpty {
-            filtered = apps
+            filtered = list
         } else {
-            filtered = apps.filter { app in
+            filtered = list.filter { app in
                 app.name.localizedCaseInsensitiveContains(query)
                     || (app.bundleIdentifier?.localizedCaseInsensitiveContains(query) ?? false)
             }
@@ -102,7 +114,7 @@ public final class UninstallerViewModel {
     }
 
     public var selectedApps: [InstalledApp] {
-        apps.filter { selectedAppIDs.contains($0.id) }
+        (apps + removedApps).filter { selectedAppIDs.contains($0.id) }
     }
 
     public var totalSelectedBytes: Int64 {
@@ -149,8 +161,10 @@ public final class UninstallerViewModel {
             self.apps = discovered
 
             let validIDs = Set(discovered.map(\.id))
-            self.selectedAppIDs = self.selectedAppIDs.intersection(validIDs)
-            for appID in self.leftoversByAppID.keys where !validIDs.contains(appID) {
+            // Removed apps are found again below; their selection survives until then.
+            let removedIDs = Set(self.removedApps.map(\.id))
+            self.selectedAppIDs = self.selectedAppIDs.filter { validIDs.contains($0) || removedIDs.contains($0) }
+            for appID in self.leftoversByAppID.keys where !validIDs.contains(appID) && !removedIDs.contains(appID) {
                 self.leftoversByAppID.removeValue(forKey: appID)
             }
 
@@ -159,6 +173,33 @@ public final class UninstallerViewModel {
                 self.computeLeftovers(for: app)
             }
             self.phase = .ready
+            self.findRemovedApps(installed: discovered, generation: generation)
+        }
+    }
+
+    /// Looks for deleted apps' leftovers after the installed list is shown, and keeps only
+    /// removed apps that still left something behind.
+    private func findRemovedApps(installed: [InstalledApp], generation: Int) {
+        isFindingRemovedApps = true
+        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        let finder = removedAppFinder
+        let leftovers = leftoverFinder
+        Task { [weak self] in
+            let found = await Task.detached(priority: .utility) {
+                finder.findRemovedApps(installedApps: installed, runningBundleIdentifiers: running)
+                    .compactMap { app -> (app: InstalledApp, leftovers: [LeftoverItem])? in
+                        let items = leftovers.findLeftovers(for: app, allInstalledApps: installed)
+                        return items.isEmpty ? nil : (app, items)
+                    }
+            }.value
+            guard let self, generation == self.inventoryGeneration else { return }
+            self.removedApps = found.map(\.app)
+            for entry in found {
+                self.leftoversByAppID[entry.app.id] = entry.leftovers
+            }
+            let validIDs = Set(self.apps.map(\.id) + self.removedApps.map(\.id))
+            self.selectedAppIDs.formIntersection(validIDs)
+            self.isFindingRemovedApps = false
         }
     }
 
@@ -316,6 +357,7 @@ public final class UninstallerViewModel {
                 }
             } else {
                 apps.removeAll { $0.id == app.id }
+                removedApps.removeAll { $0.id == app.id }
                 selectedAppIDs.remove(app.id)
                 leftoversByAppID.removeValue(forKey: app.id)
             }

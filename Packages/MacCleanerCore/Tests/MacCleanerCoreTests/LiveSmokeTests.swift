@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import Foundation
 import MacCleanerCore
@@ -136,6 +137,24 @@ struct LiveSmokeTests {
             for leftover in leftovers where leftover.kind != .packageReceipt {
                 var st = stat()
                 #expect(lstat(leftover.path, &st) == 0, "missing leftover \(leftover.path)")
+            }
+            plans.append(UninstallSelectionPlan(app: app, leftovers: leftovers))
+        }
+
+        let running = await MainActor.run {
+            Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        }
+        let removed = RemovedAppFinder().findRemovedApps(installedApps: apps, runningBundleIdentifiers: running)
+        #expect(removed.allSatisfy { $0.isRemoved })
+        let installedIDs = Set(apps.compactMap { $0.bundleIdentifier?.lowercased() })
+        for app in removed {
+            let id = try #require(app.bundleIdentifier)
+            #expect(!installedIDs.contains(id.lowercased()))
+            #expect(!id.lowercased().hasPrefix("com.apple."))
+            let leftovers = finder.findLeftovers(for: app, allInstalledApps: apps)
+            print("[live] removed app \(app.name) (\(id)): \(leftovers.count) leftovers, \(leftovers.reduce(Int64(0)) { $0 + $1.sizeBytes }.formatted(.byteCount(style: .file)))")
+            for leftover in leftovers {
+                print("[live]     \(leftover.isSelected ? "x" : " ") \(leftover.confidence.rawValue) \(leftover.path)")
             }
             plans.append(UninstallSelectionPlan(app: app, leftovers: leftovers))
         }

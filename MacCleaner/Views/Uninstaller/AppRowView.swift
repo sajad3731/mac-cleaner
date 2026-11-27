@@ -25,11 +25,7 @@ struct AppRowView: View {
                 "v\(app.version), \(totalBytes.formatted(.byteCount(style: .file)))"
             )
 
-            Image(nsImage: NSWorkspace.shared.icon(forFile: app.bundleURL.path))
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 32, height: 32)
-                .accessibilityHidden(true)
+            AppIconView(app: app, size: 32)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -72,9 +68,36 @@ struct AppRowView: View {
     }
 
     private var subtitleText: String {
+        if app.isRemoved {
+            return String(localized: "Already deleted · leftovers only")
+        }
         if let lastUsed = app.lastUsedDate {
             return "v\(app.version) · \(lastUsed.formatted(.relative(presentation: .named)))"
         }
         return "v\(app.version)"
+    }
+}
+
+/// The app's icon, or a dashed placeholder for an app that is already deleted.
+struct AppIconView: View {
+    let app: InstalledApp
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if app.isRemoved {
+                Image(systemName: "app.dashed")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .foregroundStyle(.secondary)
+                    .padding(size * 0.08)
+            } else {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: app.bundleURL.path))
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
