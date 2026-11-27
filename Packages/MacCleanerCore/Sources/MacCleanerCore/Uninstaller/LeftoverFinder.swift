@@ -1,36 +1,63 @@
 import Foundation
 import MacCleanerShared
+import Synchronization
 
 public protocol PackageReceiptProviding: Sendable {
     func allPackageIDs() -> [String]
 }
 
+/// Lists installed package receipts with `pkgutil --pkgs`.
 public struct LivePackageReceiptProvider: PackageReceiptProviding {
     public init() {}
 
     public func allPackageIDs() -> [String] {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/sbin/pkgutil")
-        process.arguments = ["--pkgs"]
-        let stdout = Pipe()
-        process.standardOutput = stdout
-        process.standardError = Pipe()
-
-        do {
-            try process.run()
-            let data = stdout.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0,
-                  let text = String(data: data, encoding: .utf8) else {
-                return []
-            }
-            return text
-                .split(separator: "\n")
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
-        } catch {
+        guard let output = try? ProcessRunner.run("/usr/sbin/pkgutil", arguments: ["--pkgs"], captureStandardError: false),
+              output.status == 0 else {
             return []
         }
+        return output.standardOutputText
+            .split(separator: "\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+}
+
+/// Remembers another provider's receipt list for a short while. `pkgutil --pkgs` takes a few
+/// hundred milliseconds and used to run again for every app the user selected.
+public final class CachedPackageReceiptProvider: PackageReceiptProviding {
+    private struct Entry {
+        var ids: [String]
+        var fetchedAt: Date
+    }
+
+    private let base: any PackageReceiptProviding
+    private let lifetime: TimeInterval
+    private let now: @Sendable () -> Date
+    private let cache = Mutex<Entry?>(nil)
+
+    public init(
+        base: any PackageReceiptProviding = LivePackageReceiptProvider(),
+        lifetime: TimeInterval = 60,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        self.base = base
+        self.lifetime = lifetime
+        self.now = now
+    }
+
+    public func allPackageIDs() -> [String] {
+        let current = now()
+        if let cached = cache.withLock({ $0 }), current.timeIntervalSince(cached.fetchedAt) < lifetime {
+            return cached.ids
+        }
+        let ids = base.allPackageIDs()
+        cache.withLock { $0 = Entry(ids: ids, fetchedAt: current) }
+        return ids
+    }
+
+    /// Drops the cached list, for example after an uninstall forgot receipts.
+    public func invalidate() {
+        cache.withLock { $0 = nil }
     }
 }
 

@@ -52,9 +52,11 @@ public struct AppInventory: Sendable {
         }
 
         // Deduplicate by resolved path while keeping original path for display.
+        // Spotlight also reports apps nested inside other bundles (Xcode's Instruments,
+        // Electron "Helper" apps); those belong to their outer app and are never listed.
         var seenResolved = Set<String>()
         var uniqueURLs: [URL] = []
-        for url in discoveredURLs {
+        for url in discoveredURLs where !Self.isNestedInsideBundle(url.path) {
             let resolved = url.resolvingSymlinksInPath().path
             if seenResolved.insert(resolved).inserted {
                 uniqueURLs.append(url)
@@ -91,7 +93,15 @@ public struct AppInventory: Sendable {
         }
 
         let resolvedPath = bundleURL.resolvingSymlinksInPath().path
-        if isProtectedAppleApp(bundleURL: bundleURL, resolvedPath: resolvedPath) {
+        // Sealed system volume and /System/Cryptexes or /System/Applications.
+        if resolvedPath.hasPrefix("/System/") || resolvedPath == "/System" {
+            return nil
+        }
+        var staticCode: SecStaticCode?
+        if SecStaticCodeCreateWithPath(bundleURL as CFURL, SecCSFlags(), &staticCode) != errSecSuccess {
+            staticCode = nil
+        }
+        if let staticCode, Self.isSignedByApple(staticCode) {
             return nil
         }
 
@@ -122,7 +132,7 @@ public struct AppInventory: Sendable {
 
         let receiptURL = bundleURL.appendingPathComponent("Contents/_MASReceipt/receipt")
         let isMAS = FileManager.default.fileExists(atPath: receiptURL.path)
-        let signing = extractSigningMetadata(bundleURL: bundleURL)
+        let signing = staticCode.map(Self.extractSigningMetadata) ?? (teamID: nil, entitlementTeamID: nil, applicationGroups: [])
         let sizeBytes = (try? SafeFileOps.allocatedSize(atPath: bundleURL.path)) ?? 0
 
         let lastUsed = lastUsedOverride ?? (try? bundleURL.resourceValues(forKeys: [.contentAccessDateKey]).contentAccessDate)
@@ -143,42 +153,36 @@ public struct AppInventory: Sendable {
         )
     }
 
-    private func isProtectedAppleApp(bundleURL: URL, resolvedPath: String) -> Bool {
-        // Sealed system volume and /System/Cryptexes or /System/Applications.
-        if resolvedPath.hasPrefix("/System/") || resolvedPath == "/System" {
-            return true
+    /// Whether `path` sits inside another bundle (`Outer.app/Contents/.../Inner.app`).
+    public static func isNestedInsideBundle(_ path: String) -> Bool {
+        let components = PathPolicy.cleanLexicalPath(path).split(separator: "/").dropLast()
+        return components.contains { component in
+            let ext = (String(component) as NSString).pathExtension.lowercased()
+            return ext == "app" || ext == "framework" || ext == "bundle" || ext == "plugin" || ext == "appex"
         }
-
-        var staticCode: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(bundleURL as CFURL, SecCSFlags(), &staticCode) == errSecSuccess,
-              let staticCode else {
-            return false
-        }
-
-        var appleRequirement: SecRequirement?
-        guard SecRequirementCreateWithString("anchor apple" as CFString, SecCSFlags(), &appleRequirement) == errSecSuccess,
-              let appleRequirement else {
-            return false
-        }
-
-        let status = SecStaticCodeCheckValidity(
-            staticCode,
-            SecCSFlags(rawValue: kSecCSDoNotValidateResources),
-            appleRequirement
-        )
-        return status == errSecSuccess
     }
 
-    private func extractSigningMetadata(bundleURL: URL) -> (
+    /// Apple's own apps carry an Apple anchor. Only the signature chain is checked (no resource
+    /// or executable hashing): this hides Apple apps from the list, it is not a security decision.
+    private static func isSignedByApple(_ staticCode: SecStaticCode) -> Bool {
+        guard let appleRequirement = appleAnchorRequirement else { return false }
+        let flags = SecCSFlags(rawValue: kSecCSDoNotValidateResources | kSecCSDoNotValidateExecutable)
+        return SecStaticCodeCheckValidity(staticCode, flags, appleRequirement) == errSecSuccess
+    }
+
+    private nonisolated(unsafe) static let appleAnchorRequirement: SecRequirement? = {
+        var requirement: SecRequirement?
+        guard SecRequirementCreateWithString("anchor apple" as CFString, SecCSFlags(), &requirement) == errSecSuccess else {
+            return nil
+        }
+        return requirement
+    }()
+
+    private static func extractSigningMetadata(_ staticCode: SecStaticCode) -> (
         teamID: String?,
         entitlementTeamID: String?,
         applicationGroups: [String]
     ) {
-        var staticCode: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(bundleURL as CFURL, SecCSFlags(), &staticCode) == errSecSuccess,
-              let staticCode else {
-            return (nil, nil, [])
-        }
         var infoCF: CFDictionary?
         guard SecCodeCopySigningInformation(
             staticCode,

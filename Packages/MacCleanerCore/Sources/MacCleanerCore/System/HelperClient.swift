@@ -44,6 +44,13 @@ public actor HelperClient {
     /// Ad-hoc builds (without an Apple Developer signing identity) do not have a Team ID
     /// and cannot register `SMAppService.daemon` or enforce team-based XPC code signing requirements.
     public nonisolated static func currentSigningTeamID() -> String? {
+        cachedSigningTeamID
+    }
+
+    /// The running binary's signature never changes while it runs; read it once.
+    private nonisolated static let cachedSigningTeamID: String? = readSigningTeamID()
+
+    private nonisolated static func readSigningTeamID() -> String? {
         var code: SecCode?
         guard SecCodeCopySelf(SecCSFlags(), &code) == errSecSuccess,
               let code else {
