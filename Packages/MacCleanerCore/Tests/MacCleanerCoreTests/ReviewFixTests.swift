@@ -157,7 +157,7 @@ struct ReviewFixTests {
         let logger = try ActionLogger(operationName: "Cleanup", isDryRun: false, logsDirectory: base)
         await logger.log(action: "DELETED", path: "/tmp/example", bytes: 10)
 
-        let content = try String(contentsOf: await logger.logFileURL, encoding: .utf8)
+        let content = try String(contentsOf: logger.logFileURL, encoding: .utf8)
         #expect(content.contains("DELETED: /tmp/example (10 bytes)"))
         #expect(!content.contains("SUMMARY"))
     }

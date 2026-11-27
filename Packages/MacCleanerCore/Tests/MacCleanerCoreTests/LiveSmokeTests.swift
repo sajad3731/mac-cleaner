@@ -1,0 +1,164 @@
+import Darwin
+import Foundation
+import MacCleanerCore
+import MacCleanerShared
+import Synchronization
+import Testing
+
+/// Read-only checks against this Mac's real home folder, apps, and launchd jobs.
+/// Opt-in: `MACCLEANER_LIVE_SMOKE=1 ./Scripts/run-tests.sh`.
+/// Everything runs in dry-run mode; mutating runtime calls are recorded and must never happen.
+private let liveSmokeEnabled = ProcessInfo.processInfo.environment["MACCLEANER_LIVE_SMOKE"] == "1"
+
+/// Live read-only queries, recorded mutations.
+private final class ReadOnlyRuntime: UninstallerRuntimeProviding, @unchecked Sendable {
+    private let live = LiveUninstallerRuntime()
+    private let mutations = Mutex<[String]>([])
+    var recordedMutations: [String] { mutations.withLock { $0 } }
+
+    func runningInstances(bundleIdentifier: String) -> [pid_t] {
+        live.runningInstances(bundleIdentifier: bundleIdentifier)
+    }
+    func runningProcesses() -> [RunningProcessInfo] {
+        live.runningProcesses()
+    }
+    func terminateApplication(pid: pid_t, force: Bool) -> Bool {
+        mutations.withLock { $0.append("terminateApplication \(pid)") }
+        return false
+    }
+    func bootoutUserAgent(uid: UInt32, plistPath: String) throws {
+        mutations.withLock { $0.append("bootout \(plistPath)") }
+    }
+    func recycleToTrash(url: URL) async throws -> URL? {
+        mutations.withLock { $0.append("recycle \(url.path)") }
+        return nil
+    }
+    func terminateProcess(pid: pid_t) async -> Bool {
+        mutations.withLock { $0.append("terminateProcess \(pid)") }
+        return false
+    }
+}
+
+private final class RecordingExecutor: PrivilegedExecuting, @unchecked Sendable {
+    private let calls = Mutex(0)
+    var callCount: Int { calls.withLock { $0 } }
+    func execute(
+        _ operations: [PrivilegedOperation],
+        validator: PrivilegedOperationValidator,
+        prompt: String
+    ) async throws -> [PrivilegedOperationResult] {
+        calls.withLock { $0 += 1 }
+        return operations.map { _ in PrivilegedOperationResult(status: .failed("Recorded only.")) }
+    }
+}
+
+@Suite("Live read-only smoke tests", .enabled(if: liveSmokeEnabled), .serialized)
+struct LiveSmokeTests {
+    private func tempLogs() throws -> URL {
+        let url = URL(filePath: "/private/tmp").appendingPathComponent("MacCleanerLiveLogs-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    @Test("Scans every category on this Mac and dry-run cleans the selection without touching files")
+    func scanAndDryRunClean() async throws {
+        let logs = try tempLogs()
+        defer { try? FileManager.default.removeItem(at: logs) }
+
+        let running = await MainActor.run { RunningAppSnapshot.current() }
+        let settings = AppSettingsSnapshot(
+            showDockIcon: true,
+            skipRunningAppCaches: true,
+            logAgeThresholdDays: 7,
+            oldInstallerAgeThresholdDays: 30,
+            exclusions: []
+        )
+        let env = CleanupEnvironment(
+            settings: settings,
+            runningApps: running,
+            hasFullDiskAccess: PermissionsService.hasFullDiskAccess(),
+            helperStatus: HelperClient().currentStatus()
+        )
+
+        let clock = ContinuousClock()
+        let started = clock.now
+        let results = try await Scanner().scan(environment: env)
+        let scanDuration = clock.now - started
+        #expect(results.map(\.id) == CleanupCategoryID.allCases)
+
+        let policy = PathPolicy()
+        for category in results {
+            print("[live] \(category.id.rawValue): \(category.items.count) items, \(category.totalBytes.formatted(.byteCount(style: .file)))\(category.accessState.lockReason.map { " (locked: \($0))" } ?? "")")
+            for item in category.items where item.action != .simctlDeleteUnavailable {
+                #expect(item.path.hasPrefix("/"))
+                #expect(item.sizeBytes >= 0)
+                // Nothing a scan offers may sit on the deny list.
+                #expect((try? policy.checkHardcodedDenyList(item.path, context: .cleanupOrLeftover(allowedRoots: []))) != nil, "denied path offered: \(item.path)")
+            }
+        }
+        print("[live] scan took \(scanDuration)")
+
+        let selected = results.flatMap(\.items).filter(\.isSelected)
+        let sample = selected.prefix(25).map(\.path)
+        let report = try await Cleaner().clean(items: selected, environment: env, dryRun: true, logsDirectory: logs)
+        #expect(report.isDryRun)
+        for path in sample {
+            var st = stat()
+            #expect(lstat(path, &st) == 0, "dry run removed \(path)")
+        }
+        let log = try String(contentsOf: report.logFileURL, encoding: .utf8)
+        #expect(log.contains("(DRY-RUN)"))
+        print("[live] dry-run clean: \(report.cleanedCount) items, \(report.freedBytes.formatted(.byteCount(style: .file))), \(report.skippedItems.count) skipped")
+    }
+
+    @Test("Discovers installed apps, finds leftovers, and dry-runs an uninstall without side effects")
+    func inventoryLeftoversAndDryRunUninstall() async throws {
+        let logs = try tempLogs()
+        defer { try? FileManager.default.removeItem(at: logs) }
+
+        let clock = ContinuousClock()
+        let started = clock.now
+        let apps = await AppInventory().discoverApplications()
+        print("[live] inventory: \(apps.count) apps in \(clock.now - started)")
+        #expect(!apps.isEmpty)
+        #expect(apps.allSatisfy { !AppInventory.isNestedInsideBundle($0.bundleURL.path) })
+        #expect(apps.allSatisfy { $0.bundleIdentifier != AppConstants.bundleIdentifier })
+        #expect(apps.allSatisfy { !$0.bundleURL.path.hasPrefix("/System/") })
+        #expect(Set(apps.map(\.id)).count == apps.count)
+
+        let finder = LeftoverFinder(packageReceiptProvider: CachedPackageReceiptProvider())
+        let sample = Array(apps.prefix(8))
+        var plans: [UninstallSelectionPlan] = []
+        for app in sample {
+            let leftoverStart = clock.now
+            let leftovers = finder.findLeftovers(for: app, allInstalledApps: apps)
+            print("[live] \(app.name): \(leftovers.count) leftovers (\(leftovers.filter(\.isSelected).count) checked) in \(clock.now - leftoverStart)")
+            for leftover in leftovers where leftover.kind != .packageReceipt {
+                var st = stat()
+                #expect(lstat(leftover.path, &st) == 0, "missing leftover \(leftover.path)")
+            }
+            plans.append(UninstallSelectionPlan(app: app, leftovers: leftovers))
+        }
+
+        let runtime = ReadOnlyRuntime()
+        let executor = RecordingExecutor()
+        let report = try await UninstallerService().uninstall(
+            plans: plans,
+            allowedApplicationRoots: Array(Set(sample.map { $0.bundleURL.deletingLastPathComponent().path } + ["/Applications", "\(NSHomeDirectory())/Applications"])),
+            dryRun: true,
+            logsDirectory: logs,
+            runtime: runtime,
+            privilegedExecutor: executor
+        )
+        #expect(report.isDryRun)
+        #expect(runtime.recordedMutations.isEmpty, "mutations in dry run: \(runtime.recordedMutations)")
+        #expect(executor.callCount == 0)
+        for app in sample {
+            #expect(FileManager.default.fileExists(atPath: app.bundleURL.path))
+        }
+        print("[live] dry-run uninstall: \(report.succeededItems.count) planned, \(report.failedItems.count) failed")
+        for failure in report.failedItems {
+            print("[live]   failed: \(failure.path) — \(failure.status)")
+        }
+    }
+}

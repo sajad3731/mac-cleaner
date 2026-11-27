@@ -36,6 +36,12 @@ Run all Swift Testing unit tests:
 ./Scripts/run-tests.sh
 ```
 
+Also run the read-only live checks against this Mac (scans every category, inventories installed apps, finds leftovers, and dry-runs Cleanup and Uninstaller; any mutating call fails the test):
+
+```bash
+MACCLEANER_LIVE_SMOKE=1 ./Scripts/run-tests.sh
+```
+
 Build a universal `Mac Cleaner.app` bundle (`arm64` + `x86_64`) in `build/Mac Cleaner.app`:
 
 ```bash

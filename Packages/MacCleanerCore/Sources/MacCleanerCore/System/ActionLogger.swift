@@ -2,7 +2,7 @@ import Foundation
 import MacCleanerShared
 
 public actor ActionLogger {
-    public let logFileURL: URL
+    public nonisolated let logFileURL: URL
     private let isDryRun: Bool
     private let fileHandle: FileHandle
     private let isoFormatter: ISO8601DateFormatter
