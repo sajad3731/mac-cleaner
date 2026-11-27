@@ -12,62 +12,73 @@ public enum SafeFileOps {
         .contentModificationDateKey
     ]
 
+    /// Modification date of the item itself (a symlink's own date, never its target's).
     public static func modificationDate(at url: URL) -> Date? {
         var st = stat()
         guard lstat(url.path, &st) == 0 else { return nil }
-        let values = try? url.resourceValues(forKeys: [.contentModificationDateKey])
-        if let date = values?.contentModificationDate {
-            return date
+        return statModificationDate(st)
+    }
+
+    /// Allocated size and newest file modification date of an item, from one walk.
+    public struct ItemStats: Sendable, Equatable {
+        public let allocatedBytes: Int64
+        /// Newest modification date of a regular file inside a directory (or of the item itself
+        /// when it is not a directory, or when the directory holds no regular files).
+        public let newestModificationDate: Date?
+
+        public init(allocatedBytes: Int64, newestModificationDate: Date?) {
+            self.allocatedBytes = allocatedBytes
+            self.newestModificationDate = newestModificationDate
         }
-        return Date(timeIntervalSince1970: TimeInterval(st.st_mtimespec.tv_sec))
     }
 
     /// Computes total allocated disk size without following symlinks.
     public static func allocatedSize(atPath path: String) throws -> Int64 {
+        try itemStats(atPath: path, includeNewestDate: false).allocatedBytes
+    }
+
+    /// Size and newest content date in a single directory walk, never following symlinks.
+    /// Scanning used to walk every folder twice (once for size, once for dates).
+    public static func itemStats(atPath path: String, includeNewestDate: Bool = true) throws -> ItemStats {
         var st = stat()
         if lstat(path, &st) != 0 {
-            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [
-                NSLocalizedDescriptionKey: String(cString: strerror(errno))
-            ])
+            throw posixError(errno)
         }
 
         let mode = st.st_mode & S_IFMT
+        let topDate = includeNewestDate ? statModificationDate(st) : nil
         if mode == S_IFLNK {
-            return Int64(st.st_blocks) * 512
+            return ItemStats(allocatedBytes: Int64(st.st_blocks) * 512, newestModificationDate: topDate)
         }
 
         let url = URL(filePath: path)
         if mode == S_IFREG {
             let values = try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey])
-            if let allocated = values?.totalFileAllocatedSize ?? values?.fileAllocatedSize ?? values?.fileSize {
-                return Int64(allocated)
-            }
-            return Int64(st.st_blocks) * 512
+            let bytes = (values?.totalFileAllocatedSize ?? values?.fileAllocatedSize ?? values?.fileSize).map(Int64.init)
+                ?? Int64(st.st_blocks) * 512
+            return ItemStats(allocatedBytes: bytes, newestModificationDate: topDate)
         }
 
         guard mode == S_IFDIR else {
-            return 0
+            return ItemStats(allocatedBytes: 0, newestModificationDate: topDate)
         }
 
         // Verify directory can be opened without following symlinks before enumerating.
         let fd = open(path, O_RDONLY | O_NOFOLLOW | O_DIRECTORY)
         if fd < 0 {
-            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [
-                NSLocalizedDescriptionKey: String(cString: strerror(errno))
-            ])
+            throw posixError(errno)
         }
         close(fd)
 
         var total: Int64 = 0
-        let keysArray = Array(sizeResourceKeys)
+        var newest: Date?
         let enumerator = FileManager.default.enumerator(
             at: url,
-            includingPropertiesForKeys: keysArray,
+            includingPropertiesForKeys: Array(sizeResourceKeys),
             options: []
-        ) { _, error in
+        ) { _, _ in
             // Skip unreadable children gracefully instead of aborting the whole walk.
-            _ = error
-            return true
+            true
         }
 
         while let entry = enumerator?.nextObject() as? URL {
@@ -89,9 +100,22 @@ public enum SafeFileOps {
                     ?? values.fileSize
                     ?? 0
                 total += Int64(size)
+                if includeNewestDate, let date = values.contentModificationDate, newest.map({ date > $0 }) ?? true {
+                    newest = date
+                }
             }
         }
-        return total
+        return ItemStats(allocatedBytes: total, newestModificationDate: newest ?? topDate)
+    }
+
+    private static func statModificationDate(_ st: stat) -> Date {
+        Date(timeIntervalSince1970: TimeInterval(st.st_mtimespec.tv_sec) + TimeInterval(st.st_mtimespec.tv_nsec) / 1_000_000_000)
+    }
+
+    private static func posixError(_ code: Int32) -> NSError {
+        NSError(domain: NSPOSIXErrorDomain, code: Int(code), userInfo: [
+            NSLocalizedDescriptionKey: String(cString: strerror(code))
+        ])
     }
 
     /// Whether the current user lacks the permissions to rename `path` into their Trash.
@@ -173,9 +197,10 @@ public enum SafeFileOps {
             ]
         }
 
-        let estimatedBytes = (try? allocatedSize(atPath: cleanPath)) ?? 0
+        let mode = st.st_mode & S_IFMT
 
         if dryRun {
+            let estimatedBytes = (try? allocatedSize(atPath: cleanPath)) ?? 0
             return [
                 HelperOperationItemResult(
                     path: cleanPath,
@@ -200,7 +225,6 @@ public enum SafeFileOps {
             ]
         }
 
-        let mode = st.st_mode & S_IFMT
         if mode != S_IFDIR {
             if contentsOnly {
                 return [
@@ -212,6 +236,8 @@ public enum SafeFileOps {
                     )
                 ]
             }
+            // Live deletes of directories count bytes as they go; only single items need a measure up front.
+            let estimatedBytes = (try? allocatedSize(atPath: cleanPath)) ?? 0
             if unlink(cleanPath) == 0 {
                 return [
                     HelperOperationItemResult(
@@ -321,17 +347,22 @@ public enum SafeFileOps {
             )
             return
         }
-        defer { closedir(dirStream) }
-
+        // Read every name first, then delete. Unlinking entries while readdir() walks the same
+        // stream is unspecified by POSIX and skips entries on some file systems (SMB, large APFS folders).
+        var names: [String] = []
         while let entryPtr = readdir(dirStream) {
-            var nameBuf = entryPtr.pointee.d_name
-            let name = withUnsafePointer(to: &nameBuf) {
+            let name = withUnsafePointer(to: entryPtr.pointee.d_name) {
                 $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXNAMLEN) + 1) {
                     String(cString: $0)
                 }
             }
-            if name == "." || name == ".." { continue }
+            if name != "." && name != ".." {
+                names.append(name)
+            }
+        }
+        closedir(dirStream)
 
+        for name in names {
             let childPath = "\(dirPath)/\(name)"
             var childStat = stat()
             if fstatat(dirFD, name, &childStat, AT_SYMLINK_NOFOLLOW) != 0 {

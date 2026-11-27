@@ -181,19 +181,14 @@ public struct LiveConnectedDeviceProvider: ConnectedDeviceProviding {
     public init() {}
 
     public func connectedOSVersions() -> Set<String> {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/xcrun")
-        process.arguments = ["devicectl", "list", "devices", "-j", "/dev/stdout"]
-        let stdout = Pipe()
-        process.standardOutput = stdout
-        process.standardError = Pipe()
-
         do {
-            try process.run()
-            let data = stdout.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0,
-                  let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let output = try ProcessRunner.run(
+                "/usr/bin/xcrun",
+                arguments: ["devicectl", "list", "devices", "-j", "/dev/stdout"],
+                captureStandardError: false
+            )
+            guard output.status == 0,
+                  let json = try JSONSerialization.jsonObject(with: output.standardOutput) as? [String: Any],
                   let result = json["result"] as? [String: Any],
                   let devices = result["devices"] as? [[String: Any]] else {
                 return []
@@ -236,19 +231,14 @@ public struct LiveSimctlProvider: SimctlProviding {
     public init() {}
 
     public func findUnavailableSimulators(homeDirectory: String) -> UnavailableSimulatorsSummary {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/xcrun")
-        process.arguments = ["simctl", "list", "devices", "unavailable", "-j"]
-        let stdout = Pipe()
-        process.standardOutput = stdout
-        process.standardError = Pipe()
-
         do {
-            try process.run()
-            let data = stdout.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0,
-                  let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let output = try ProcessRunner.run(
+                "/usr/bin/xcrun",
+                arguments: ["simctl", "list", "devices", "unavailable", "-j"],
+                captureStandardError: false
+            )
+            guard output.status == 0,
+                  let json = try JSONSerialization.jsonObject(with: output.standardOutput) as? [String: Any],
                   let devicesByRuntime = json["devices"] as? [String: [[String: Any]]] else {
                 return UnavailableSimulatorsSummary(count: 0, estimatedBytes: 0)
             }
@@ -282,19 +272,15 @@ public struct LiveSimctlProvider: SimctlProviding {
     }
 
     public func deleteUnavailableSimulators() throws -> Int {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/xcrun")
-        process.arguments = ["simctl", "delete", "unavailable"]
-        let stderr = Pipe()
-        process.standardOutput = Pipe()
-        process.standardError = stderr
-        try process.run()
-        let errData = stderr.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        if process.terminationStatus != 0 {
-            let msg = String(data: errData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw NSError(domain: "MacCleanerSimctl", code: Int(process.terminationStatus), userInfo: [
-                NSLocalizedDescriptionKey: (msg?.isEmpty == false ? msg! : "xcrun simctl exited with code \(process.terminationStatus)")
+        let output = try ProcessRunner.run(
+            "/usr/bin/xcrun",
+            arguments: ["simctl", "delete", "unavailable"],
+            captureStandardOutput: false
+        )
+        if output.status != 0 {
+            let msg = output.standardErrorText
+            throw NSError(domain: "MacCleanerSimctl", code: Int(output.status), userInfo: [
+                NSLocalizedDescriptionKey: msg.isEmpty ? "xcrun simctl exited with code \(output.status)" : msg
             ])
         }
         return 1
@@ -532,10 +518,9 @@ public enum CleanupRuleEvaluator {
             }
 
             let isDir = isDirectory(atPath: path)
-            let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
-            guard size > 0 else { continue }
-
-            let modDate = effectiveNewestModificationDate(at: childURL)
+            guard let stats = try? SafeFileOps.itemStats(atPath: path), stats.allocatedBytes > 0 else { continue }
+            let size = stats.allocatedBytes
+            let modDate = stats.newestModificationDate
             let defaultSelected = CleanupCategoryID.userCaches.defaultChecked && !isUncheckedByDefaultUserCache(name: name)
             items.append(
                 CleanupItem(
@@ -587,11 +572,10 @@ public enum CleanupRuleEvaluator {
                     continue
                 }
 
-                let modDate = effectiveNewestModificationDate(at: childURL)
-                guard let modDate, modDate < cutoff else { continue }
-
-                let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
-                guard size > 0 else { continue }
+                guard let stats = try? SafeFileOps.itemStats(atPath: path),
+                      let modDate = stats.newestModificationDate, modDate < cutoff,
+                      stats.allocatedBytes > 0 else { continue }
+                let size = stats.allocatedBytes
 
                 items.append(
                     CleanupItem(
@@ -680,11 +664,10 @@ public enum CleanupRuleEvaluator {
                 continue
             }
 
-            let modDate = effectiveNewestModificationDate(at: childURL)
-            guard let modDate, modDate < cutoff else { continue }
-
-            let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
-            guard size > 0 else { continue }
+            guard let stats = try? SafeFileOps.itemStats(atPath: path),
+                  let modDate = stats.newestModificationDate, modDate < cutoff,
+                  stats.allocatedBytes > 0 else { continue }
+            let size = stats.allocatedBytes
 
             items.append(
                 CleanupItem(
@@ -726,10 +709,9 @@ public enum CleanupRuleEvaluator {
                       (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
                     continue
                 }
-                let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
-                guard size > 0 else { continue }
-
-                let newestModDate = effectiveNewestModificationDate(at: childURL)
+                guard let stats = try? SafeFileOps.itemStats(atPath: path), stats.allocatedBytes > 0 else { continue }
+                let size = stats.allocatedBytes
+                let newestModDate = stats.newestModificationDate
                 let isSharedCompilerCache = dirName == "ModuleCache.noindex"
                     || dirName == "CompilationCache.noindex"
                     || dirName == "SDKStatCaches.noindex"
@@ -921,16 +903,15 @@ public enum CleanupRuleEvaluator {
                 continue
             }
 
-            let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
-            guard size > 0 else { continue }
+            guard let stats = try? SafeFileOps.itemStats(atPath: path), stats.allocatedBytes > 0 else { continue }
 
             items.append(
                 CleanupItem(
                     categoryID: .developerCaches,
                     displayName: candidate.label,
                     path: path,
-                    sizeBytes: size,
-                    modifiedDate: effectiveNewestModificationDate(at: URL(filePath: path)),
+                    sizeBytes: stats.allocatedBytes,
+                    modifiedDate: stats.newestModificationDate,
                     action: .permanentDeleteContents,
                     isSelected: CleanupCategoryID.developerCaches.defaultChecked && candidate.defaultSelected
                 )
@@ -1231,9 +1212,10 @@ public enum CleanupRuleEvaluator {
                       (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
                     continue
                 }
-                guard let modDate = effectiveNewestModificationDate(at: childURL), modDate < cutoff else { continue }
-                let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
-                guard size > 0 else { continue }
+                guard let stats = try? SafeFileOps.itemStats(atPath: path),
+                      let modDate = stats.newestModificationDate, modDate < cutoff,
+                      stats.allocatedBytes > 0 else { continue }
+                let size = stats.allocatedBytes
                 items.append(
                     CleanupItem(
                         categoryID: .systemLogs,
@@ -1336,31 +1318,23 @@ public enum CleanupRuleEvaluator {
     // MARK: - Helpers
 
     public static func defaultZipContainsInstaller(atPath path: String) -> Bool {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/unzip")
-        process.arguments = ["-Z1", path]
-        let stdout = Pipe()
-        process.standardOutput = stdout
-        process.standardError = Pipe()
-
-        do {
-            try process.run()
-            let data = stdout.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0,
-                  let text = String(data: data, encoding: .utf8) else {
-                return false
-            }
-            for line in text.split(separator: "\n") {
-                let lower = line.lowercased()
-                if lower.contains(".app/") || lower.hasSuffix(".pkg") || lower.hasSuffix(".mpkg") || lower.contains(".pkg/") {
-                    return true
-                }
-            }
-            return false
-        } catch {
+        guard let output = try? ProcessRunner.run("/usr/bin/unzip", arguments: ["-Z1", path], captureStandardError: false),
+              output.status == 0 else {
             return false
         }
+        return zipListingContainsInstaller(output.standardOutputText)
+    }
+
+    /// Whether a `unzip -Z1` listing names an app bundle or an installer package.
+    public static func zipListingContainsInstaller(_ listing: String) -> Bool {
+        for line in listing.split(whereSeparator: \.isNewline) {
+            let lower = line.lowercased()
+            if lower.contains(".app/") || lower.hasSuffix(".app") || lower.hasSuffix(".pkg") || lower.hasSuffix(".mpkg")
+                || lower.contains(".pkg/") || lower.contains(".mpkg/") {
+                return true
+            }
+        }
+        return false
     }
 
     private static func listDirectChildren(of dirPath: String) -> [URL]? {
@@ -1421,40 +1395,6 @@ public enum CleanupRuleEvaluator {
         let lDate = SafeFileOps.modificationDate(at: lhs) ?? .distantPast
         let rDate = SafeFileOps.modificationDate(at: rhs) ?? .distantPast
         return lDate > rDate
-    }
-
-    private static func effectiveNewestModificationDate(at url: URL) -> Date? {
-        var st = stat()
-        guard lstat(url.path, &st) == 0 else { return nil }
-        let mode = st.st_mode & S_IFMT
-        let topDate = SafeFileOps.modificationDate(at: url)
-        guard mode == S_IFDIR else { return topDate }
-
-        let keys: [URLResourceKey] = [.isSymbolicLinkKey, .isRegularFileKey, .contentModificationDateKey]
-        guard let enumerator = FileManager.default.enumerator(
-            at: url,
-            includingPropertiesForKeys: keys,
-            options: []
-        ) else {
-            return topDate
-        }
-
-        var newestFileDate: Date?
-        while let entry = enumerator.nextObject() as? URL {
-            if Task.isCancelled { break }
-            guard let values = try? entry.resourceValues(forKeys: Set(keys)) else { continue }
-            // Symlinks are never followed; skipDescendants() here would skip the parent's remaining entries.
-            if values.isSymbolicLink == true {
-                continue
-            }
-            if values.isRegularFile == true,
-               let entryDate = values.contentModificationDate ?? SafeFileOps.modificationDate(at: entry) {
-                if newestFileDate == nil || entryDate > newestFileDate! {
-                    newestFileDate = entryDate
-                }
-            }
-        }
-        return newestFileDate ?? topDate
     }
 
     private static func deviceSupportMatchesVersion(_ folderVersion: [Int], connected: [Int]) -> Bool {

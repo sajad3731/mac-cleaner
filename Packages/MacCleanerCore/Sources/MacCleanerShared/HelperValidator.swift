@@ -301,8 +301,13 @@ public struct HelperOperationValidator: Sendable {
         let nsName = (sourcePath as NSString).lastPathComponent as NSString
         let baseName = nsName.deletingPathExtension
         let ext = nsName.pathExtension
+        // lstat, not fileExists: a dangling symlink of the same name still blocks the rename.
+        func isFree(_ candidate: String) -> Bool {
+            var st = stat()
+            return lstat(candidate, &st) != 0
+        }
         let initial = "\(trashDir)/\(nsName)"
-        if !FileManager.default.fileExists(atPath: initial) {
+        if isFree(initial) {
             return initial
         }
 
@@ -310,7 +315,7 @@ public struct HelperOperationValidator: Sendable {
         while counter < 10_000 {
             let candidateName = ext.isEmpty ? "\(baseName) \(counter)" : "\(baseName) \(counter).\(ext)"
             let candidate = "\(trashDir)/\(candidateName)"
-            if !FileManager.default.fileExists(atPath: candidate) {
+            if isFree(candidate) {
                 return candidate
             }
             counter += 1
