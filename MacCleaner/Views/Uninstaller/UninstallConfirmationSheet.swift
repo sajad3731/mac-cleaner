@@ -81,11 +81,17 @@ struct UninstallConfirmationSheet: View {
                                     .lineLimit(1)
                                     .truncationMode(.tail)
                                 Spacer(minLength: 8)
-                                Text(String(localized: "\(checkedCount) leftovers"))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
+                                if viewModel.isFindingLeftovers(for: app.id) {
+                                    ProgressView()
+                                        .controlSize(.mini)
+                                        .accessibilityLabel(String(localized: "Finding leftovers"))
+                                } else {
+                                    Text(String(localized: "\(checkedCount) leftovers"))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                }
                                 Text(viewModel.totalSizeForDisplay(app: app).formatted(.byteCount(style: .file)))
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
@@ -109,11 +115,18 @@ struct UninstallConfirmationSheet: View {
 
                 Spacer()
 
+                if viewModel.isFindingLeftovers {
+                    Text(String(localized: "Finding leftovers…"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 Button(isDryRun ? String(localized: "Run Simulation") : String(localized: "Move to Trash")) {
                     onConfirm()
                 }
                 .buttonStyle(.glassProminent)
                 .keyboardShortcut(.defaultAction)
+                .disabled(viewModel.isFindingLeftovers)
             }
         }
         .padding(24)

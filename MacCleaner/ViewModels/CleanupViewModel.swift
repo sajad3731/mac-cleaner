@@ -24,6 +24,9 @@ public final class CleanupViewModel {
     private let scanner = Scanner()
     private let cleaner = Cleaner()
     private var activeScanTask: Task<Void, Never>?
+    /// Identifies the newest scan. A cancelled scan finishes asynchronously, after its
+    /// replacement already started, and must not touch the newer scan's state.
+    private var scanGeneration = 0
 
     public init() {}
 
@@ -63,6 +66,8 @@ public final class CleanupViewModel {
             uniqueKeysWithValues: CleanupCategoryID.allCases.map { ($0, .scanning) }
         )
         phase = .scanning
+        scanGeneration += 1
+        let generation = scanGeneration
 
         let settingsSnapshot = appState.settings.snapshot
         let runningApps = RunningAppSnapshot.current()
@@ -86,10 +91,11 @@ public final class CleanupViewModel {
                     environment: environment
                 ) { [weak self] update in
                     Task { @MainActor [weak self] in
-                        self?.progressByCategory[update.categoryID] = update.phase
+                        guard let self, self.scanGeneration == generation else { return }
+                        self.progressByCategory[update.categoryID] = update.phase
                     }
                 }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self.scanGeneration == generation else { return }
                 self.categories = results
                 let totalBytes = results.reduce(Int64(0)) { $0 + $1.totalBytes }
                 let now = Date()
@@ -106,8 +112,9 @@ public final class CleanupViewModel {
                     }
                 }
             } catch is CancellationError {
-                self.phase = self.categories.isEmpty ? .empty : .results
+                // cancelScan() or a newer scan already set the phase.
             } catch {
+                guard self.scanGeneration == generation else { return }
                 self.errorMessage = error.localizedDescription
                 self.phase = .empty
             }
@@ -117,6 +124,7 @@ public final class CleanupViewModel {
     public func cancelScan() {
         activeScanTask?.cancel()
         activeScanTask = nil
+        scanGeneration += 1
         if categories.isEmpty {
             phase = .empty
         } else {

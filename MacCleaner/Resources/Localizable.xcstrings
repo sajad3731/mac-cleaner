@@ -342,6 +342,28 @@
         }
       }
     },
+    "Finding leftovers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding leftovers"
+          }
+        }
+      }
+    },
+    "Finding leftovers…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding leftovers…"
+          }
+        }
+      }
+    },
     "Force Quit" : {
       "extractionState" : "manual",
       "localizations" : {

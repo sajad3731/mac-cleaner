@@ -4,8 +4,14 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    var appState: AppState?
-    var openMainWindowAction: (() -> Void)?
+    var appState: AppState? {
+        didSet { deliverPendingURLs() }
+    }
+    var openMainWindowAction: (() -> Void)? {
+        didSet { deliverPendingURLs() }
+    }
+    /// "Open With" on a cold launch arrives before the window has set `appState`.
+    private var pendingURLs: [URL] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         appState?.applyDockIconPolicy()
@@ -20,8 +26,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        appState?.handleDroppedFileURLs(urls)
-        openMainWindowAction?()
+        pendingURLs.append(contentsOf: urls)
+        deliverPendingURLs()
+    }
+
+    private func deliverPendingURLs() {
+        guard !pendingURLs.isEmpty, let appState, let openMainWindowAction else { return }
+        let urls = pendingURLs
+        pendingURLs.removeAll()
+        appState.handleDroppedFileURLs(urls)
+        openMainWindowAction()
     }
 }
 

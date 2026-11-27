@@ -46,10 +46,28 @@ public final class UninstallerViewModel {
     public var infoAlertMessage: String?
 
     private let inventory = AppInventory()
-    private let leftoverFinder = LeftoverFinder()
+    private let receiptProvider = CachedPackageReceiptProvider()
+    private let leftoverFinder: LeftoverFinder
     private let uninstallerService = UninstallerService()
+    /// Leftover scans in flight, by app ID. Uninstall waits for them: a plan built while a scan
+    /// is still running would move the app to the Trash without any of its leftovers.
+    private var leftoverTasks: [String: Task<Void, Never>] = [:]
+    /// The newest leftover scan per app; only it may publish results.
+    private var leftoverTokens: [String: UUID] = [:]
+    private var inventoryGeneration = 0
 
-    public init() {}
+    public init() {
+        leftoverFinder = LeftoverFinder(packageReceiptProvider: receiptProvider)
+    }
+
+    /// True while leftovers of a selected app are still being looked up.
+    public var isFindingLeftovers: Bool {
+        selectedAppIDs.contains { leftoverTasks[$0] != nil }
+    }
+
+    public func isFindingLeftovers(for appID: String) -> Bool {
+        leftoverTasks[appID] != nil
+    }
 
     public var filteredAndSortedApps: [InstalledApp] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -118,13 +136,21 @@ public final class UninstallerViewModel {
 
     public func refreshInventory() {
         phase = .loading
+        inventoryGeneration += 1
+        let generation = inventoryGeneration
+        receiptProvider.invalidate()
         Task { [weak self] in
             guard let self else { return }
             let discovered = await inventory.discoverApplications()
+            // A newer refresh started meanwhile; its result wins.
+            guard generation == self.inventoryGeneration else { return }
             self.apps = discovered
 
             let validIDs = Set(discovered.map(\.id))
             self.selectedAppIDs = self.selectedAppIDs.intersection(validIDs)
+            for appID in self.leftoversByAppID.keys where !validIDs.contains(appID) {
+                self.leftoversByAppID.removeValue(forKey: appID)
+            }
 
             // Recompute leftovers for any currently selected apps.
             for app in discovered where self.selectedAppIDs.contains(app.id) {
@@ -185,22 +211,32 @@ public final class UninstallerViewModel {
     }
 
     public func executeUninstall(appState: AppState) {
-        let plans = selectedApps.map { app in
-            UninstallSelectionPlan(app: app, leftovers: leftoversByAppID[app.id] ?? [])
-        }
-        guard !plans.isEmpty else { return }
+        guard !selectedApps.isEmpty else { return }
 
         isConfirmationPresented = false
         phase = .uninstalling
-
-        let extraAppRoots = Array(Set(
-            plans.map { $0.app.bundleURL.deletingLastPathComponent().path }
-                + ["/Applications", "\(NSHomeDirectory())/Applications"]
-        ))
         let dryRun = appState.isDryRun
 
         Task { [weak self] in
             guard let self else { return }
+            // Never build a plan from a half-finished leftover scan.
+            for appID in self.selectedAppIDs {
+                // A superseded scan returns early while its replacement still runs; wait for the last one.
+                while let pending = self.leftoverTasks[appID] {
+                    await pending.value
+                }
+            }
+            let plans = self.selectedApps.map { app in
+                UninstallSelectionPlan(app: app, leftovers: self.leftoversByAppID[app.id] ?? [])
+            }
+            guard !plans.isEmpty else {
+                self.phase = .ready
+                return
+            }
+            let extraAppRoots = Array(Set(
+                plans.map { $0.app.bundleURL.deletingLastPathComponent().path }
+                    + ["/Applications", "\(NSHomeDirectory())/Applications"]
+            ))
             do {
                 let report = try await uninstallerService.uninstall(
                     plans: plans,
@@ -212,6 +248,7 @@ public final class UninstallerViewModel {
                 }
 
                 if !dryRun {
+                    self.receiptProvider.invalidate()
                     self.reconcileWithDisk(after: plans.map(\.app))
                 }
                 appState.diskCapacity = DiskSpaceService.startupVolumeCapacity()
@@ -259,11 +296,19 @@ public final class UninstallerViewModel {
     private func computeLeftovers(for app: InstalledApp) {
         let allAppsSnapshot = apps
         let finder = leftoverFinder
-        Task.detached(priority: .userInitiated) { [weak self] in
-            let found = finder.findLeftovers(for: app, allInstalledApps: allAppsSnapshot)
-            await MainActor.run { [weak self] in
-                self?.leftoversByAppID[app.id] = found
-            }
+        leftoverTasks[app.id]?.cancel()
+        let token = UUID()
+        leftoverTokens[app.id] = token
+        leftoverTasks[app.id] = Task { [weak self] in
+            let found = await Task.detached(priority: .userInitiated) {
+                finder.findLeftovers(for: app, allInstalledApps: allAppsSnapshot)
+            }.value
+            // Only the newest scan for this app may publish; an older one finishing late
+            // would overwrite fresher results.
+            guard let self, self.leftoverTokens[app.id] == token else { return }
+            self.leftoversByAppID[app.id] = found
+            self.leftoverTasks[app.id] = nil
+            self.leftoverTokens[app.id] = nil
         }
     }
 }
