@@ -112,6 +112,11 @@ public struct LeftoverFinder: Sendable {
         }
 
         let userLib = "\(homeDirectory)/Library"
+        let groupContainersDir = "\(userLib)/Group Containers"
+        let applicationScriptsDir = "\(userLib)/Application Scripts"
+        let otherInstalledApps = allInstalledApps.filter { $0.bundleURL != app.bundleURL }
+        /// Team IDs seen in `<TEAMID>.<bundleID>…` names; tells a removed app's team.
+        var teamsFromNames = Set<String>()
         let exactNames = Array(
             Set([app.name, app.bundleFilename].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
         ).filter { !$0.isEmpty }
@@ -215,6 +220,30 @@ public struct LeftoverFinder: Sendable {
                         appID: app.id,
                         category: .containers,
                         kind: .userGroupContainer,
+                        confidence: .high,
+                        requiresHelper: false,
+                        path: child.path,
+                        policy: policy,
+                        allowedRoots: allowedUserRoots
+                    ) {
+                        appendIfUnique(item)
+                    }
+                }
+            }
+
+            // 3d. <TEAMID>.<bundleID> and <TEAMID>.<bundleID>.* group containers and their
+            // Application Scripts folders, unless another installed app declares that group.
+            for (directory, kind) in [(groupContainersDir, LeftoverKind.userGroupContainer), (applicationScriptsDir, .userApplicationScripts)] {
+                for child in listDirectChildren(of: directory) {
+                    let filename = child.lastPathComponent
+                    guard let (team, suffix) = Self.splitTeamPrefixedName(filename),
+                          suffix == bundleID || suffix.hasPrefix("\(bundleID).") else { continue }
+                    teamsFromNames.insert(team)
+                    guard !otherInstalledApps.contains(where: { $0.applicationGroups.contains(filename) }) else { continue }
+                    if let item = makeFileLeftover(
+                        appID: app.id,
+                        category: .containers,
+                        kind: kind,
                         confidence: .high,
                         requiresHelper: false,
                         path: child.path,
@@ -358,44 +387,66 @@ public struct LeftoverFinder: Sendable {
             }
         }
 
-        // 8. ~/Library/Group Containers/<teamID>.* ONLY if no other installed app from the same team uses it
-        // and the container does not belong to another installed app's bundle ID or application-groups entitlement.
-        let effectiveTeamID = app.teamIdentifier ?? app.entitlementTeamIdentifier
+        // 8. ~/Library/Group Containers/<teamID>.* (and the matching Application Scripts folders) ONLY if
+        // no other installed app from the same team exists and the name does not belong to another
+        // installed app's bundle ID or application-groups entitlement. A removed app has no signature;
+        // its team comes from `<TEAMID>.<bundleID>` names found above.
+        let effectiveTeamID = app.teamIdentifier
+            ?? app.entitlementTeamIdentifier
+            ?? (teamsFromNames.count == 1 ? teamsFromNames.first : nil)
         if let teamID = effectiveTeamID, !teamID.isEmpty {
-            let otherApps = allInstalledApps.filter { $0.bundleURL != app.bundleURL }
-            let otherAppsShareTeam = otherApps.contains { other in
+            let otherAppsShareTeam = otherInstalledApps.contains { other in
                 other.teamIdentifier == teamID || other.entitlementTeamIdentifier == teamID
             }
             if !otherAppsShareTeam {
-                let groupContainersDir = "\(userLib)/Group Containers"
-                for child in listDirectChildren(of: groupContainersDir) {
-                    let filename = child.lastPathComponent
-                    guard filename.hasPrefix("\(teamID).") else { continue }
-                    let suffix = String(filename.dropFirst(teamID.count + 1))
-                    let claimedByOtherApp = otherApps.contains { other in
-                        if other.applicationGroups.contains(filename) {
-                            return true
+                for (directory, kind) in [(groupContainersDir, LeftoverKind.userGroupContainer), (applicationScriptsDir, .userApplicationScripts)] {
+                    for child in listDirectChildren(of: directory) {
+                        let filename = child.lastPathComponent
+                        guard filename.hasPrefix("\(teamID).") else { continue }
+                        let suffix = String(filename.dropFirst(teamID.count + 1))
+                        let claimedByOtherApp = otherInstalledApps.contains { other in
+                            if other.applicationGroups.contains(filename) {
+                                return true
+                            }
+                            if let otherBundleID = other.bundleIdentifier, !otherBundleID.isEmpty {
+                                return suffix == otherBundleID || suffix.hasPrefix("\(otherBundleID).")
+                            }
+                            return false
                         }
-                        if let otherBundleID = other.bundleIdentifier, !otherBundleID.isEmpty {
-                            return suffix == otherBundleID || suffix.hasPrefix("\(otherBundleID).")
-                        }
-                        return false
-                    }
-                    guard !claimedByOtherApp else { continue }
+                        guard !claimedByOtherApp else { continue }
 
-                    if let item = makeFileLeftover(
-                        appID: app.id,
-                        category: .containers,
-                        kind: .userGroupContainer,
-                        confidence: .low,
-                        requiresHelper: false,
-                        path: child.path,
-                        policy: policy,
-                        allowedRoots: allowedUserRoots
-                    ) {
-                        appendIfUnique(item)
+                        if let item = makeFileLeftover(
+                            appID: app.id,
+                            category: .containers,
+                            kind: kind,
+                            confidence: .low,
+                            requiresHelper: false,
+                            path: child.path,
+                            policy: policy,
+                            allowedRoots: allowedUserRoots
+                        ) {
+                            appendIfUnique(item)
+                        }
                     }
                 }
+            }
+        }
+
+        // 9. Every group container's Application Scripts folder of the same name goes with it,
+        // at the same confidence (sandboxed apps get one per group they use).
+        for container in items where container.kind == .userGroupContainer {
+            let scripts = "\(applicationScriptsDir)/\((container.path as NSString).lastPathComponent)"
+            if let item = makeFileLeftover(
+                appID: app.id,
+                category: .containers,
+                kind: .userApplicationScripts,
+                confidence: container.confidence,
+                requiresHelper: false,
+                path: scripts,
+                policy: policy,
+                allowedRoots: allowedUserRoots
+            ) {
+                appendIfUnique(item)
             }
         }
 
@@ -463,6 +514,18 @@ public struct LeftoverFinder: Sendable {
             sizeBytes: size,
             isSelected: confidence == .high
         )
+    }
+
+    /// Splits `HKE973VLUW.com.vendor.app` into the 10-character Apple team ID and the rest.
+    public static func splitTeamPrefixedName(_ name: String) -> (team: String, suffix: String)? {
+        guard let dot = name.firstIndex(of: ".") else { return nil }
+        let team = name[..<dot]
+        let suffix = name[name.index(after: dot)...]
+        guard team.count == 10, !suffix.isEmpty,
+              team.unicodeScalars.allSatisfy({ ("A"..."Z").contains($0) || ("0"..."9").contains($0) }) else {
+            return nil
+        }
+        return (String(team), String(suffix))
     }
 
     func matchesFullIdentifierToken(_ filename: String, identifier: String) -> Bool {

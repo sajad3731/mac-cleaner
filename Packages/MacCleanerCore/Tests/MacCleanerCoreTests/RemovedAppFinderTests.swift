@@ -117,6 +117,62 @@ struct RemovedAppFinderTests {
         #expect(RemovedAppFinder.rootID(for: "com.vendor.app") == "com.vendor.app")
     }
 
+    @Test("Team-prefixed group containers and Application Scripts are found for installed and removed apps")
+    func teamPrefixedContainersAndScripts() throws {
+        let home = try makeHome()
+        let base = home.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let lib = home.appendingPathComponent("Library")
+        let team = "HKE973VLUW"
+        // Named after the bundle ID: high. Team-only names: low. Another app's declared group: never.
+        for name in ["\(team).com.example.browser.dbp", "\(team).com.example.browser.subscription"] {
+            try write(lib.appendingPathComponent("Group Containers/\(name)/data"))
+            try write(lib.appendingPathComponent("Application Scripts/\(name)/script"))
+        }
+        // Group container already gone; only its scripts folder is left (the DuckDuckGo case).
+        try write(lib.appendingPathComponent("Application Scripts/\(team).com.example.browser.app-configuration/script"))
+        try write(lib.appendingPathComponent("Application Scripts/\(team).com.ex.ipc/script"))
+        try write(lib.appendingPathComponent("Group Containers/\(team).com.example.shared/data"))
+        try write(lib.appendingPathComponent("Group Containers/group.com.example.browser/data"))
+        try write(lib.appendingPathComponent("Application Scripts/group.com.example.browser/script"))
+        // Lookalikes that must not match.
+        try write(lib.appendingPathComponent("Application Scripts/OTHERTEAM1.com.example.browserx/script"))
+        try write(lib.appendingPathComponent("Application Scripts/notateam.com.example.browser/script"))
+
+        let finder = LeftoverFinder(homeDirectory: home.path, systemLibraryDirectory: base.appendingPathComponent("SysLib").path, packageReceiptProvider: NoReceipts())
+        let otherApp = InstalledApp(
+            name: "Companion", bundleFilename: "Companion", bundleIdentifier: "com.vendor.companion", version: "1",
+            bundleURL: URL(filePath: "/Applications/Companion.app"), bundleSizeBytes: 1, lastUsedDate: nil,
+            isAppStoreApp: false, teamIdentifier: "ZZZZZZZZZZ", applicationGroups: ["\(team).com.example.shared"]
+        )
+
+        let removedApp = InstalledApp(
+            name: "Browser", bundleFilename: "Browser", bundleIdentifier: "com.example.browser", version: "—",
+            bundleURL: URL(filePath: "/Applications/Browser.app"), bundleSizeBytes: 0, lastUsedDate: nil,
+            isAppStoreApp: false, teamIdentifier: nil, isRemoved: true
+        )
+        let leftovers = finder.findLeftovers(for: removedApp, allInstalledApps: [otherApp])
+        let byName = Dictionary(grouping: leftovers, by: { ($0.path as NSString).lastPathComponent })
+        func confidences(_ name: String) -> Set<LeftoverConfidence> { Set(byName[name]?.map(\.confidence) ?? []) }
+
+        #expect(byName["\(team).com.example.browser.dbp"]?.count == 2)      // container + scripts
+        #expect(confidences("\(team).com.example.browser.dbp") == [.high])
+        #expect(confidences("\(team).com.example.browser.subscription") == [.high])
+        #expect(confidences("\(team).com.example.browser.app-configuration") == [.high])
+        #expect(byName["group.com.example.browser"]?.count == 2)
+        #expect(confidences("\(team).com.ex.ipc") == [.low])              // team inferred from the names above
+        #expect(byName["\(team).com.example.shared"] == nil)             // declared by another installed app
+        #expect(byName["OTHERTEAM1.com.example.browserx"] == nil)
+        #expect(byName["notateam.com.example.browser"] == nil)
+        let highAllChecked = leftovers.filter { $0.confidence == .high }.allSatisfy { $0.isSelected }
+        let lowAllUnchecked = leftovers.filter { $0.confidence == .low }.allSatisfy { !$0.isSelected }
+        #expect(highAllChecked)
+        #expect(lowAllUnchecked)
+
+        #expect(LeftoverFinder.splitTeamPrefixedName("HKE973VLUW.com.ddg.ipc")?.team == "HKE973VLUW")
+        #expect(LeftoverFinder.splitTeamPrefixedName("group.com.example") == nil)
+    }
+
     @Test("Uninstalling a removed app moves only its leftovers and never touches an installed app at its guessed path")
     func uninstallLeftoversOnly() async throws {
         let home = try makeHome()
