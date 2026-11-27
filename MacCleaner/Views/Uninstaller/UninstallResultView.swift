@@ -5,7 +5,18 @@ import SwiftUI
 struct UninstallResultView: View {
     let report: UninstallReport
     let reduceMotion: Bool
+    let hasFullDiskAccess: Bool
+    let onRetry: () -> Void
+    let onOpenFullDiskAccess: () -> Void
     let onDone: () -> Void
+
+    private var canRetry: Bool {
+        !report.isDryRun && !report.failedItems.isEmpty
+    }
+
+    private var needsFullDiskAccess: Bool {
+        !hasFullDiskAccess && !report.failedForMissingFullDiskAccess.isEmpty
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -112,10 +123,22 @@ struct UninstallResultView: View {
                                             Text(reason)
                                                 .font(.caption2)
                                                 .foregroundStyle(.secondary)
+                                                .fixedSize(horizontal: false, vertical: true)
                                         }
                                     }
+                                    Spacer(minLength: 8)
+                                    if FileManager.default.fileExists(atPath: item.path) {
+                                        Button {
+                                            NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: item.path)])
+                                        } label: {
+                                            Image(systemName: "magnifyingglass")
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .help(String(localized: "Show in Finder"))
+                                        .accessibilityLabel(String(localized: "Show in Finder"))
+                                    }
                                 }
-                                .accessibilityElement(children: .combine)
+                                .accessibilityElement(children: .contain)
                             }
                         }
                     }
@@ -124,7 +147,26 @@ struct UninstallResultView: View {
                 .frame(maxWidth: 560, maxHeight: 240)
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
 
+                if needsFullDiskAccess {
+                    HStack(spacing: 10) {
+                        Label(
+                            String(localized: "Some app data folders need Full Disk Access. Turn it on for Mac Cleaner, then retry."),
+                            systemImage: "lock.shield"
+                        )
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                        Button(String(localized: "Open Full Disk Access Settings"), action: onOpenFullDiskAccess)
+                            .buttonStyle(.glass)
+                    }
+                    .frame(maxWidth: 560)
+                }
+
                 HStack(spacing: 10) {
+                    if canRetry {
+                        Button(String(localized: "Retry Failed Items"), action: onRetry)
+                            .buttonStyle(.glass)
+                    }
+
                     Button(String(localized: "Open Log")) {
                         NSWorkspace.shared.open(report.logFileURL)
                     }

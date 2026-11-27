@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld app data folders in ~/Library/Containers can only be moved with Full Disk Access. Without it, macOS keeps them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld app data folders in ~/Library/Containers can only be moved with Full Disk Access. Without it, macOS keeps them."
+          }
+        }
+      }
+    },
     "Add" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -727,6 +738,17 @@
         }
       }
     },
+    "Open Full Disk Access Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Full Disk Access Settings"
+          }
+        }
+      }
+    },
     "Open Log" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -745,6 +767,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Mac Cleaner"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
           }
         }
       }
@@ -954,6 +987,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Requires an Apple Developer signing identity; user-level features still work."
+          }
+        }
+      }
+    },
+    "Retry Failed Items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry Failed Items"
           }
         }
       }
@@ -1200,6 +1244,17 @@
         }
       }
     },
+    "Show in Finder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
+          }
+        }
+      }
+    },
     "Simulating cleanup…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1262,6 +1317,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skipped Items"
+          }
+        }
+      }
+    },
+    "Some app data folders need Full Disk Access. Turn it on for Mac Cleaner, then retry." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some app data folders need Full Disk Access. Turn it on for Mac Cleaner, then retry."
           }
         }
       }

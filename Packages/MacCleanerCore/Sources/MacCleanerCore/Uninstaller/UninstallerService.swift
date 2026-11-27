@@ -410,7 +410,8 @@ public actor UninstallerService {
                     bytesAffected: bytes
                 ))
             } catch {
-                failed.append(await Self.failure(logger, target.displayName, target.path, target.kind, error.localizedDescription))
+                let reason = AppDataProtection.failureReason(for: target.path, error: error)
+                failed.append(await Self.failure(logger, target.displayName, target.path, target.kind, reason))
             }
         }
 

@@ -54,6 +54,8 @@ public final class UninstallerViewModel {
     private var leftoverTasks: [String: Task<Void, Never>] = [:]
     /// The newest leftover scan per app; only it may publish results.
     private var leftoverTokens: [String: UUID] = [:]
+    /// Plans of the last uninstall run, for Retry Failed Items.
+    private var lastPlans: [UninstallSelectionPlan] = []
     private var inventoryGeneration = 0
 
     public init() {
@@ -215,7 +217,6 @@ public final class UninstallerViewModel {
 
         isConfirmationPresented = false
         phase = .uninstalling
-        let dryRun = appState.isDryRun
 
         Task { [weak self] in
             guard let self else { return }
@@ -229,34 +230,72 @@ public final class UninstallerViewModel {
             let plans = self.selectedApps.map { app in
                 UninstallSelectionPlan(app: app, leftovers: self.leftoversByAppID[app.id] ?? [])
             }
-            guard !plans.isEmpty else {
-                self.phase = .ready
-                return
-            }
-            let extraAppRoots = Array(Set(
-                plans.map { $0.app.bundleURL.deletingLastPathComponent().path }
-                    + ["/Applications", "\(NSHomeDirectory())/Applications"]
-            ))
-            do {
-                let report = try await uninstallerService.uninstall(
-                    plans: plans,
-                    allowedApplicationRoots: extraAppRoots,
-                    dryRun: dryRun
-                ) { [weak self] app, isForcePhase in
-                    guard let self else { return .skip }
-                    return await self.askUserAboutRunningApp(app, isForcePhase: isForcePhase)
-                }
+            await self.runUninstall(plans: plans, appState: appState)
+        }
+    }
 
-                if !dryRun {
-                    self.receiptProvider.invalidate()
-                    self.reconcileWithDisk(after: plans.map(\.app))
-                }
-                appState.diskCapacity = DiskSpaceService.startupVolumeCapacity()
-                self.phase = .completed(report)
-            } catch {
-                self.infoAlertMessage = error.localizedDescription
-                self.phase = .ready
+    /// Runs the last uninstall again for the items that failed. The app bundle may already be
+    /// in the Trash (it is then skipped), so this is the only way to reach its leftovers, such as
+    /// a data container that needed Full Disk Access.
+    public func retryFailedItems(of report: UninstallReport, appState: AppState) {
+        let failedPaths = Set(report.failedItems.map(\.path))
+        guard !failedPaths.isEmpty else { return }
+        let plans = lastPlans.compactMap { plan -> UninstallSelectionPlan? in
+            let leftovers = plan.leftovers.map { leftover in
+                var copy = leftover
+                copy.isSelected = failedPaths.contains(leftover.path)
+                return copy
             }
+            guard failedPaths.contains(plan.app.bundleURL.path) || leftovers.contains(where: \.isSelected) else {
+                return nil
+            }
+            return UninstallSelectionPlan(app: plan.app, leftovers: leftovers)
+        }
+        guard !plans.isEmpty else { return }
+        appState.refreshSystemState()
+        phase = .uninstalling
+        Task { [weak self] in
+            await self?.runUninstall(plans: plans, appState: appState)
+        }
+    }
+
+    /// Selected leftovers that macOS only lets Mac Cleaner move with Full Disk Access.
+    public var selectedProtectedContainerCount: Int {
+        selectedApps.reduce(0) { total, app in
+            total + (leftoversByAppID[app.id] ?? []).count { $0.isSelected && $0.needsFullDiskAccess }
+        }
+    }
+
+    private func runUninstall(plans: [UninstallSelectionPlan], appState: AppState) async {
+        guard !plans.isEmpty else {
+            phase = .ready
+            return
+        }
+        lastPlans = plans
+        let dryRun = appState.isDryRun
+        let extraAppRoots = Array(Set(
+            plans.map { $0.app.bundleURL.deletingLastPathComponent().path }
+                + ["/Applications", "\(NSHomeDirectory())/Applications"]
+        ))
+        do {
+            let report = try await uninstallerService.uninstall(
+                plans: plans,
+                allowedApplicationRoots: extraAppRoots,
+                dryRun: dryRun
+            ) { [weak self] app, isForcePhase in
+                guard let self else { return .skip }
+                return await self.askUserAboutRunningApp(app, isForcePhase: isForcePhase)
+            }
+
+            if !dryRun {
+                receiptProvider.invalidate()
+                reconcileWithDisk(after: plans.map(\.app))
+            }
+            appState.diskCapacity = DiskSpaceService.startupVolumeCapacity()
+            phase = .completed(report)
+        } catch {
+            infoAlertMessage = error.localizedDescription
+            phase = .ready
         }
     }
 

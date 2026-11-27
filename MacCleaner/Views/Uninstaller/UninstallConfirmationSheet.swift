@@ -5,7 +5,9 @@ struct UninstallConfirmationSheet: View {
     let viewModel: UninstallerViewModel
     let helperStatus: HelperStatus
     let isDryRun: Bool
+    let hasFullDiskAccess: Bool
     let onHelperAction: () -> Void
+    let onOpenFullDiskAccess: () -> Void
     let onConfirm: () -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -66,6 +68,22 @@ struct UninstallConfirmationSheet: View {
                                 .buttonStyle(.glass)
                                 .controlSize(.small)
                         }
+                    }
+                }
+
+                if !hasFullDiskAccess && viewModel.selectedProtectedContainerCount > 0 {
+                    HStack(spacing: 8) {
+                        Label(
+                            String(localized: "\(viewModel.selectedProtectedContainerCount) app data folders in ~/Library/Containers can only be moved with Full Disk Access. Without it, macOS keeps them."),
+                            systemImage: "lock.shield"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button(String(localized: "Open Settings"), action: onOpenFullDiskAccess)
+                            .buttonStyle(.glass)
+                            .controlSize(.small)
                     }
                 }
 

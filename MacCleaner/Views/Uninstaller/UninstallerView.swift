@@ -1,3 +1,4 @@
+import AppKit
 import MacCleanerCore
 import SwiftUI
 
@@ -15,6 +16,13 @@ struct UninstallerView: View {
                 UninstallResultView(
                     report: report,
                     reduceMotion: reduceMotion,
+                    hasFullDiskAccess: appState.hasFullDiskAccess,
+                    onRetry: {
+                        viewModel.retryFailedItems(of: report, appState: appState)
+                    },
+                    onOpenFullDiskAccess: {
+                        NSWorkspace.shared.open(PermissionsService.fullDiskAccessSettingsURL)
+                    },
                     onDone: {
                         viewModel.finishResults()
                     }
@@ -73,11 +81,16 @@ struct UninstallerView: View {
                 viewModel: viewModel,
                 helperStatus: appState.helperStatus,
                 isDryRun: appState.isDryRun,
+                hasFullDiskAccess: appState.hasFullDiskAccess,
                 onHelperAction: {
                     Task { await appState.performHelperAction() }
                 },
+                onOpenFullDiskAccess: {
+                    NSWorkspace.shared.open(PermissionsService.fullDiskAccessSettingsURL)
+                },
                 onConfirm: { viewModel.executeUninstall(appState: appState) }
             )
+            .onAppear { appState.refreshSystemState() }
         }
         .alert(
             runningAlertTitle,
