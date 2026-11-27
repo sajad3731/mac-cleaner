@@ -79,25 +79,21 @@ final class HelperService: NSObject, MacCleanerHelperProtocol, @unchecked Sendab
                 return
             }
 
-            let process = Process()
-            process.executableURL = URL(filePath: "/bin/launchctl")
-            process.arguments = ["bootout", "system", validPlist]
-            let stderr = Pipe()
-            process.standardOutput = Pipe()
-            process.standardError = stderr
-            try process.run()
-            let errData = stderr.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
+            let output = try ProcessRunner.run(
+                "/bin/launchctl",
+                arguments: ["bootout", "system", validPlist],
+                captureStandardOutput: false
+            )
 
-            if process.terminationStatus != 0 {
-                let message = String(data: errData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if output.status != 0 {
+                let message = output.standardErrorText
                 if message.localizedCaseInsensitiveContains("Could not find service")
                     || message.localizedCaseInsensitiveContains("No such process") {
                     reply(nil)
                     return
                 }
                 let err = HelperValidationError.processExecutionFailed(
-                    message.isEmpty ? "launchctl bootout failed with status \(process.terminationStatus)" : message
+                    message.isEmpty ? "launchctl bootout failed with status \(output.status)" : message
                 )
                 reply(err as NSError)
                 return
@@ -120,20 +116,16 @@ final class HelperService: NSObject, MacCleanerHelperProtocol, @unchecked Sendab
                 return
             }
 
-            let process = Process()
-            process.executableURL = URL(filePath: "/usr/sbin/pkgutil")
-            process.arguments = ["--forget", validPkgID]
-            let stderr = Pipe()
-            process.standardOutput = Pipe()
-            process.standardError = stderr
-            try process.run()
-            let errData = stderr.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
+            let output = try ProcessRunner.run(
+                "/usr/sbin/pkgutil",
+                arguments: ["--forget", validPkgID],
+                captureStandardOutput: false
+            )
 
-            if process.terminationStatus != 0 {
-                let message = String(data: errData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if output.status != 0 {
+                let message = output.standardErrorText
                 let err = HelperValidationError.processExecutionFailed(
-                    message.isEmpty ? "pkgutil --forget failed with status \(process.terminationStatus)" : message
+                    message.isEmpty ? "pkgutil --forget failed with status \(output.status)" : message
                 )
                 reply(err as NSError)
                 return

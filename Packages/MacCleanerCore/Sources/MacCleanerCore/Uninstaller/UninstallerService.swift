@@ -72,21 +72,12 @@ public struct LiveUninstallerRuntime: UninstallerRuntimeProviding {
     }
 
     private static func runLaunchctl(_ arguments: [String]) -> (status: Int32, message: String) {
-        let process = Process()
-        process.executableURL = URL(filePath: "/bin/launchctl")
-        process.arguments = arguments
-        let stderr = Pipe()
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = stderr
         do {
-            try process.run()
+            let output = try ProcessRunner.run("/bin/launchctl", arguments: arguments, captureStandardOutput: false)
+            return (output.status, output.standardErrorText)
         } catch {
             return (-1, error.localizedDescription)
         }
-        let errData = stderr.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        let message = String(data: errData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return (process.terminationStatus, message)
     }
 
     public func runningProcesses() -> [RunningProcessInfo] {

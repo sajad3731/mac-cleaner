@@ -318,34 +318,27 @@ public struct AdministratorScriptExecutor: PrivilegedExecuting {
 
     /// The script and prompt go in as `argv`, so neither needs AppleScript string escaping.
     static func runWithAdministratorPrivileges(script: String, prompt: String) throws -> String {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/osascript")
-        process.arguments = [
-            "-e", "on run argv",
-            "-e", "do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges without altering line endings",
-            "-e", "end run",
-            script,
-            prompt
-        ]
-        let stdout = Pipe()
-        let stderr = Pipe()
-        process.standardOutput = stdout
-        process.standardError = stderr
-        try process.run()
-        let outData = stdout.fileHandleForReading.readDataToEndOfFile()
-        let errData = stderr.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        let output = try ProcessRunner.run(
+            "/usr/bin/osascript",
+            arguments: [
+                "-e", "on run argv",
+                "-e", "do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges without altering line endings",
+                "-e", "end run",
+                script,
+                prompt
+            ]
+        )
 
-        let errText = String(data: errData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if process.terminationStatus != 0 {
+        let errText = output.standardErrorText
+        if output.status != 0 {
             if errText.contains("(-128)") {
                 throw PrivilegedExecutionError.cancelled
             }
             throw PrivilegedExecutionError.failed(
-                errText.isEmpty ? "Administrator authorization failed (osascript exit \(process.terminationStatus))." : errText
+                errText.isEmpty ? "Administrator authorization failed (osascript exit \(output.status))." : errText
             )
         }
-        return String(data: outData, encoding: .utf8) ?? ""
+        return output.standardOutputText
     }
 }
 
