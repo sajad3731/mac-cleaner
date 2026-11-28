@@ -61,6 +61,28 @@ struct LiveSmokeTests {
         return url
     }
 
+    @Test("Malware scan of this Mac; dry-run removal moves nothing")
+    func malwareScan() async throws {
+        let logs = try tempLogs()
+        defer { try? FileManager.default.removeItem(at: logs) }
+        let started = Date()
+        let jobs = BackgroundItemScanner(includeAppleLabels: true).scan()
+        let logins = (try? SystemEventsLoginItems().list()) ?? []
+        let context = MalwareScanContext.live(backgroundItems: jobs, loginItems: logins)
+        print("[live] malware: XProtect \(context.rules?.version ?? "?") with \(context.rules?.count ?? 0) rules")
+        let findings = MalwareScanner.scan(context)
+        print("[live] malware: \(findings.count) finding(s) in \(String(format: "%.1f", Date().timeIntervalSince(started)))s")
+        for finding in findings {
+            print("[live] malware \(finding.severity) \(finding.kind.rawValue): \(finding.title) — \(finding.path) [\(finding.signing?.title ?? "-")]")
+        }
+        let runtime = ReadOnlyRuntime()
+        let executor = RecordingExecutor()
+        let remover = MalwareRemover(backgroundItems: BackgroundItemService(runtime: runtime, privilegedExecutor: executor), runtime: runtime, privilegedExecutor: executor)
+        _ = try await remover.remove(findings, dryRun: true, logsDirectory: logs)
+        #expect(runtime.recordedMutations.isEmpty)
+        #expect(executor.callCount == 0)
+    }
+
     @Test("Samples memory, CPU, and heavy processes; dry-run maintenance runs nothing")
     func performanceAndMaintenance() async throws {
         let monitor = PerformanceMonitor()

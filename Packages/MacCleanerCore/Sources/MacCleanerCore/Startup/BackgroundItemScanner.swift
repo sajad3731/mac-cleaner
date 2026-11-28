@@ -63,11 +63,13 @@ public struct BackgroundItemScanner: Sendable {
     private let uid: UInt32
     private let launchctl: any LaunchctlRunning
     private let appPathForBundleID: @Sendable (String) -> String?
+    private let includeAppleLabels: Bool
 
     public init(
         roots: Roots = .live(),
         uid: UInt32 = getuid(),
         launchctl: any LaunchctlRunning = LiveLaunchctl(),
+        includeAppleLabels: Bool = false,
         appPathForBundleID: @escaping @Sendable (String) -> String? = { bundleID in
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)?.path
         }
@@ -76,6 +78,7 @@ public struct BackgroundItemScanner: Sendable {
         self.uid = uid
         self.launchctl = launchctl
         self.appPathForBundleID = appPathForBundleID
+        self.includeAppleLabels = includeAppleLabels
     }
 
     public func scan() -> [BackgroundItem] {
@@ -109,8 +112,9 @@ public struct BackgroundItemScanner: Sendable {
               let label = dict["Label"] as? String, !label.isEmpty else {
             return nil
         }
-        // Apple's own jobs are part of macOS, not something to manage here.
-        if label.hasPrefix("com.apple.") { return nil }
+        // Apple's own jobs are part of macOS, not something to manage here. The malware scan
+        // includes them to catch jobs that only borrow an Apple name.
+        if label.hasPrefix("com.apple.") && !includeAppleLabels { return nil }
 
         let program = LaunchdJob.read(plistPath: plistPath)?.programPath
         let disabledInPlist = dict["Disabled"] as? Bool ?? false
