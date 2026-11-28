@@ -61,6 +61,36 @@ struct LiveSmokeTests {
         return url
     }
 
+    @Test("Lists this Mac's launchd jobs and login items; dry-run removal changes nothing")
+    func backgroundAndLoginItems() async throws {
+        let logs = try tempLogs()
+        defer { try? FileManager.default.removeItem(at: logs) }
+
+        let items = BackgroundItemScanner().scan()
+        #expect(items.allSatisfy { !$0.label.hasPrefix("com.apple.") })
+        for item in items {
+            print("[live] \(item.kind.rawValue) \(item.label) owner=\(item.ownerName) enabled=\(item.isEnabled) loaded=\(item.isLoaded) missing=\(item.isProgramMissing)")
+        }
+
+        let runtime = ReadOnlyRuntime()
+        let executor = RecordingExecutor()
+        let service = BackgroundItemService(runtime: runtime, privilegedExecutor: executor)
+        let report = try await service.remove(items, dryRun: true, logsDirectory: logs)
+        #expect(report.removedIDs.count + report.failures.count == items.count)
+        #expect(runtime.recordedMutations.isEmpty)
+        #expect(executor.callCount == 0)
+        for item in items {
+            #expect(FileManager.default.fileExists(atPath: item.plistPath))
+        }
+
+        do {
+            let logins = try SystemEventsLoginItems().list()
+            print("[live] login items: \(logins.map(\.name))")
+        } catch StartupItemError.automationDenied {
+            print("[live] login items: Automation permission not granted")
+        }
+    }
+
     @Test("Scans every category on this Mac and dry-run cleans the selection without touching files")
     func scanAndDryRunClean() async throws {
         let logs = try tempLogs()
