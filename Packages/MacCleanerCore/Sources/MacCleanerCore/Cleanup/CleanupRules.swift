@@ -1051,6 +1051,16 @@ public enum CleanupRuleEvaluator {
         policy: PathPolicy,
         allowedRoots: [String]
     ) -> CleanupCategoryResult {
+        var items: [CleanupItem] = []
+        for trashDir in trashDirectories(env: env) {
+            items += trashItems(in: trashDir, env: env, policy: policy, allowedRoots: allowedRoots) ?? []
+        }
+        items.sort { $0.sizeBytes > $1.sizeBytes }
+        return CleanupCategoryResult(id: .trash, items: items)
+    }
+
+    /// The user's Trash, then the per-user Trash of each writable mounted volume that has one.
+    static func trashDirectories(env: CleanupEnvironment) -> [String] {
         var trashDirs = ["\(env.homeDirectory)/.Trash"]
 
         if env.scanMountedVolumeTrashes,
@@ -1064,42 +1074,48 @@ public enum CleanupRuleEvaluator {
                 let isReadOnly = (try? volumeURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly) ?? false
                 guard !isReadOnly else { continue }
                 let volumeTrash = "\(volPath)/.Trashes/\(env.uid)"
-                var st = stat()
-                if lstat(volumeTrash, &st) == 0, (st.st_mode & S_IFMT) == S_IFDIR {
+                if isDirectory(atPath: volumeTrash) {
                     trashDirs.append(volumeTrash)
                 }
             }
         }
+        return trashDirs
+    }
 
+    /// Top-level items of one Trash folder, largest first. Nil when the folder cannot be listed
+    /// (for example `~/.Trash` without Full Disk Access).
+    static func trashItems(
+        in trashDir: String,
+        env: CleanupEnvironment,
+        policy: PathPolicy,
+        allowedRoots: [String]
+    ) -> [CleanupItem]? {
+        guard let children = listDirectChildren(of: trashDir) else { return nil }
         var items: [CleanupItem] = []
-        for trashDir in trashDirs {
-            guard let children = listDirectChildren(of: trashDir) else { continue }
-            for childURL in children {
-                if Task.isCancelled { break }
-                let path = childURL.path
-                if childURL.lastPathComponent == ".DS_Store" { continue }
-                if isExcluded(path: path, bundleID: nil, exclusions: env.settings.exclusions) { continue }
-                guard !isSymbolicLink(atPath: path),
-                      (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
-                    continue
-                }
-                let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
-                items.append(
-                    CleanupItem(
-                        categoryID: .trash,
-                        displayName: childURL.lastPathComponent,
-                        path: path,
-                        sizeBytes: size,
-                        modifiedDate: SafeFileOps.modificationDate(at: childURL),
-                        action: .emptyTrash,
-                        isSelected: CleanupCategoryID.trash.defaultChecked
-                    )
-                )
+        for childURL in children {
+            if Task.isCancelled { break }
+            let path = childURL.path
+            if childURL.lastPathComponent == ".DS_Store" { continue }
+            if isExcluded(path: path, bundleID: nil, exclusions: env.settings.exclusions) { continue }
+            guard !isSymbolicLink(atPath: path),
+                  (try? policy.validate(path: path, context: .cleanupOrLeftover(allowedRoots: allowedRoots))) != nil else {
+                continue
             }
+            let size = (try? SafeFileOps.allocatedSize(atPath: path)) ?? 0
+            items.append(
+                CleanupItem(
+                    categoryID: .trash,
+                    displayName: childURL.lastPathComponent,
+                    path: path,
+                    sizeBytes: size,
+                    modifiedDate: SafeFileOps.modificationDate(at: childURL),
+                    action: .emptyTrash,
+                    isSelected: CleanupCategoryID.trash.defaultChecked
+                )
+            )
         }
-
         items.sort { $0.sizeBytes > $1.sizeBytes }
-        return CleanupCategoryResult(id: .trash, items: items)
+        return items
     }
 
     // MARK: - System Caches & Logs (via Privileged Helper)

@@ -6,8 +6,9 @@ Sections:
 
 1. **Cleanup**: Scan and remove user and system caches, logs, developer/Xcode artifacts, Mail downloads, old installers, and Trash.
 2. **Uninstaller**: Discover installed third-party and Mac App Store applications, inspect their associated leftover files with confidence scoring, and move selected apps and leftovers safely to the Trash.
-3. **Login Items**: List the apps that open at login (System Settings → Login Items → Open at Login) and remove them from that list. Apps are not deleted.
-4. **Background Items**: List third-party launch agents and daemons grouped by app, turn them off or on, and move their launch files to the Trash. Items whose program no longer exists are flagged as broken.
+3. **Trash Bins**: Show your Trash and the Trash of each mounted drive with item counts and sizes, and permanently delete all of a bin or only the items you pick.
+4. **Login Items**: List the apps that open at login (System Settings → Login Items → Open at Login) and remove them from that list. Apps are not deleted.
+5. **Background Items**: List third-party launch agents and daemons grouped by app, turn them off or on, and move their launch files to the Trash. Items whose program no longer exists are flagged as broken.
 
 ## Requirements
 
@@ -129,6 +130,10 @@ Full Disk Access lets Mac Cleaner inspect TCC-protected user folders (such as Ma
 
 Mac Cleaner continues operating normally without Full Disk Access and marks inaccessible categories as locked.
 
+## Trash Bins
+
+Trash Bins lists `~/.Trash` and `/Volumes/<drive>/.Trashes/<uid>` for every writable mounted drive. Deleting goes through the same path checks and audit log as Cleanup and cannot be undone. Reading `~/.Trash` needs Full Disk Access; without it the bin is shown as locked.
+
 ## Login Items & Background Items
 
 - **Login Items** reads and edits the Open at Login list through System Events. On first use macOS asks to allow Mac Cleaner to control System Events; if that is declined, allow it in **System Settings → Privacy & Security → Automation**.
@@ -152,7 +157,7 @@ Every Cleanup, Uninstaller, Login Items, and Background Items action (deleted, t
 
 ## Keyboard Shortcuts
 
-- `⌘R`: Scan (Cleanup) / Refresh (Uninstaller, Login Items, Background Items)
-- `⌘⌫`: Clean, Uninstall, or Remove selection (asks for confirmation first)
+- `⌘R`: Scan (Cleanup) / Refresh (Trash Bins, Uninstaller, Login Items, Background Items)
+- `⌘⌫`: Clean, Empty, Uninstall, or Remove selection (asks for confirmation first)
 - `⌘F`: Search installed applications (Uninstaller)
 - `⌘,`: Open Settings

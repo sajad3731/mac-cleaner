@@ -61,6 +61,28 @@ struct LiveSmokeTests {
         return url
     }
 
+    @Test("Lists this Mac's Trash bins; dry-run emptying keeps every item")
+    func trashBins() async throws {
+        let logs = try tempLogs()
+        defer { try? FileManager.default.removeItem(at: logs) }
+        let running = await MainActor.run { RunningAppSnapshot.current() }
+        let env = CleanupEnvironment(
+            settings: AppSettingsSnapshot(showDockIcon: true, skipRunningAppCaches: true, logAgeThresholdDays: 7, oldInstallerAgeThresholdDays: 30, exclusions: []),
+            runningApps: running,
+            hasFullDiskAccess: PermissionsService.hasFullDiskAccess(),
+            helperStatus: .notInstalled
+        )
+        let bins = TrashBinScanner.scan(environment: env)
+        #expect(bins.first?.kind == .home)
+        for bin in bins {
+            print("[live] trash bin \(bin.name) readable=\(bin.isReadable) items=\(bin.items.count) \(bin.totalBytes.formatted(.byteCount(style: .file)))")
+        }
+        let items = bins.flatMap(\.items)
+        let report = try await Cleaner().clean(items: items, environment: env, dryRun: true, logsDirectory: logs)
+        #expect(report.isDryRun)
+        #expect(items.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+    }
+
     @Test("Lists this Mac's launchd jobs and login items; dry-run removal changes nothing")
     func backgroundAndLoginItems() async throws {
         let logs = try tempLogs()
