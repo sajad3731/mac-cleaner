@@ -68,9 +68,7 @@ struct MacCleanerApp: App {
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(!appState.canTriggerScanOrRefresh)
 
-                Button(appState.selectedSection == .cleanup
-                       ? String(localized: "Clean Selected")
-                       : String(localized: "Uninstall Selected")) {
+                Button(appState.primaryDestructiveActionTitle) {
                     appState.triggerPrimaryDestructiveAction()
                 }
                 .keyboardShortcut(.delete, modifiers: .command)

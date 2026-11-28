@@ -28,6 +28,8 @@
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Mac Cleaner uses System Events to list and remove the apps that open when you log in.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 Sajad Mahdian. All rights reserved.</string>
     <key>NSPrincipalClass</key>

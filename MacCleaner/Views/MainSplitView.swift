@@ -7,14 +7,14 @@ struct MainSplitView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(SidebarSection.allCases, selection: $appState.selectedSection) { section in
-                switch section {
-                case .cleanup:
-                    Label(String(localized: "Cleanup"), systemImage: "sparkles")
-                        .tag(SidebarSection.cleanup)
-                case .uninstaller:
-                    Label(String(localized: "Uninstaller"), systemImage: "shippingbox")
-                        .tag(SidebarSection.uninstaller)
+            List(selection: $appState.selectedSection) {
+                ForEach(SidebarGroup.allCases) { group in
+                    Section(group.title) {
+                        ForEach(group.sections) { section in
+                            Label(section.title, systemImage: section.systemImage)
+                                .tag(section)
+                        }
+                    }
                 }
             }
             .listStyle(.sidebar)
@@ -26,6 +26,10 @@ struct MainSplitView: View {
                     CleanupView(appState: appState)
                 case .uninstaller:
                     UninstallerView(appState: appState)
+                case .loginItems:
+                    LoginItemsView(appState: appState)
+                case .backgroundItems:
+                    BackgroundItemsView(appState: appState)
                 }
             }
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)

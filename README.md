@@ -2,10 +2,12 @@
 
 A minimal, offline macOS 26 (Tahoe) system cleaner and app uninstaller built with Swift 6, SwiftUI Liquid Glass, ServiceManagement, and XPC.
 
-Mac Cleaner performs exactly two jobs:
+Sections:
 
 1. **Cleanup**: Scan and remove user and system caches, logs, developer/Xcode artifacts, Mail downloads, old installers, and Trash.
 2. **Uninstaller**: Discover installed third-party and Mac App Store applications, inspect their associated leftover files with confidence scoring, and move selected apps and leftovers safely to the Trash.
+3. **Login Items**: List the apps that open at login (System Settings → Login Items → Open at Login) and remove them from that list. Apps are not deleted.
+4. **Background Items**: List third-party launch agents and daemons grouped by app, turn them off or on, and move their launch files to the Trash. Items whose program no longer exists are flagged as broken.
 
 ## Requirements
 
@@ -36,7 +38,7 @@ Run all Swift Testing unit tests:
 ./Scripts/run-tests.sh
 ```
 
-Also run the read-only live checks against this Mac (scans every category, inventories installed apps, finds leftovers, and dry-runs Cleanup and Uninstaller; any mutating call fails the test):
+Also run the read-only live checks against this Mac (scans every category, inventories installed apps, finds leftovers, lists launchd jobs and login items, and dry-runs Cleanup, Uninstaller, and Background Items removal; any mutating call fails the test):
 
 ```bash
 MACCLEANER_LIVE_SMOKE=1 ./Scripts/run-tests.sh
@@ -127,6 +129,13 @@ Full Disk Access lets Mac Cleaner inspect TCC-protected user folders (such as Ma
 
 Mac Cleaner continues operating normally without Full Disk Access and marks inaccessible categories as locked.
 
+## Login Items & Background Items
+
+- **Login Items** reads and edits the Open at Login list through System Events. On first use macOS asks to allow Mac Cleaner to control System Events; if that is declined, allow it in **System Settings → Privacy & Security → Automation**.
+- **Background Items** lists the plists in `~/Library/LaunchAgents`, `/Library/LaunchAgents`, and `/Library/LaunchDaemons` (Apple's `com.apple.*` jobs are skipped), with each job's enabled and running state from `launchctl`.
+- **Turning a job off** writes launchd's persistent override (`launchctl disable`) and boots the job out, so it stays off after a restart and can be turned back on. Agents change in your own `gui/<uid>` domain without a password; daemons live in the `system` domain, so macOS asks for an administrator password.
+- **Removing a job** boots it out and moves its plist to the Trash. Root-owned plists and daemons go through one administrator authorization (or the helper, when installed). The app that installed a job may add it back the next time it runs; turn the job off instead to keep it off.
+
 ## Dry-Run Mode & Audit Logs
 
 Launch Mac Cleaner with `-dryRun YES` to run the full scan → review → confirm → act pipeline without deleting or moving any files:
@@ -135,7 +144,7 @@ Launch Mac Cleaner with `-dryRun YES` to run the full scan → review → confir
 "./build/Mac Cleaner.app/Contents/MacOS/MacCleaner" -dryRun YES
 ```
 
-Every Cleanup and Uninstaller action (deleted, trashed, skipped with reason, or dry-run) is written to:
+Every Cleanup, Uninstaller, Login Items, and Background Items action (deleted, trashed, turned off or on, skipped with reason, or dry-run) is written to:
 
 ```text
 ~/Library/Logs/MacCleaner/<ISO-8601 timestamp>.log
@@ -143,7 +152,7 @@ Every Cleanup and Uninstaller action (deleted, trashed, skipped with reason, or 
 
 ## Keyboard Shortcuts
 
-- `⌘R`: Scan (Cleanup) / Refresh inventory (Uninstaller)
-- `⌘⌫`: Clean or Uninstall selection (opens confirmation sheet)
+- `⌘R`: Scan (Cleanup) / Refresh (Uninstaller, Login Items, Background Items)
+- `⌘⌫`: Clean, Uninstall, or Remove selection (asks for confirmation first)
 - `⌘F`: Search installed applications (Uninstaller)
 - `⌘,`: Open Settings

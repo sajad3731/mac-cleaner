@@ -33,6 +33,11 @@
 		AA0000020000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000001 /* main.swift */; };
 		AA0000020000000000000002 /* MacCleanerShared in Frameworks */ = {isa = PBXBuildFile; productRef = EE0000010000000000000003 /* MacCleanerShared */; };
 		AA0000020000000000000003 /* HelperService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000005 /* HelperService.swift */; };
+		AA0000010000000000000024 /* BackgroundItemsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000022 /* BackgroundItemsViewModel.swift */; };
+		AA0000010000000000000025 /* LoginItemsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000023 /* LoginItemsViewModel.swift */; };
+		AA0000010000000000000026 /* StartupComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000024 /* StartupComponents.swift */; };
+		AA0000010000000000000027 /* BackgroundItemsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000025 /* BackgroundItemsView.swift */; };
+		AA0000010000000000000028 /* LoginItemsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000026 /* LoginItemsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -101,6 +106,11 @@
 		BB0000030000000000000002 /* Signing.example.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.example.xcconfig; sourceTree = "<group>"; };
 		CC0000010000000000000001 /* Mac Cleaner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Mac Cleaner.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC0000010000000000000002 /* MacCleanerHelper */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = MacCleanerHelper; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB0000010000000000000022 /* BackgroundItemsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundItemsViewModel.swift; sourceTree = "<group>"; };
+		BB0000010000000000000023 /* LoginItemsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemsViewModel.swift; sourceTree = "<group>"; };
+		BB0000010000000000000024 /* StartupComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartupComponents.swift; sourceTree = "<group>"; };
+		BB0000010000000000000025 /* BackgroundItemsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundItemsView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000026 /* LoginItemsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -159,6 +169,8 @@
 			children = (
 				BB0000010000000000000011 /* CleanupViewModel.swift */,
 				BB0000010000000000000016 /* UninstallerViewModel.swift */,
+				BB0000010000000000000022 /* BackgroundItemsViewModel.swift */,
+				BB0000010000000000000023 /* LoginItemsViewModel.swift */,
 			);
 			path = ViewModels;
 			sourceTree = "<group>";
@@ -178,6 +190,7 @@
 				BB0000010000000000000003 /* MainSplitView.swift */,
 				GG0000020000000000000004 /* Cleanup */,
 				GG0000020000000000000005 /* Uninstaller */,
+				GG0000020000000000000011 /* Startup */,
 				GG0000020000000000000006 /* MenuBar */,
 				GG0000020000000000000007 /* Settings */,
 				GG0000020000000000000010 /* Onboarding */,
@@ -214,6 +227,16 @@
 				BB0000010000000000000020 /* UninstallResultView.swift */,
 			);
 			path = Uninstaller;
+			sourceTree = "<group>";
+		};
+		GG0000020000000000000011 /* Startup */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000024 /* StartupComponents.swift */,
+				BB0000010000000000000025 /* BackgroundItemsView.swift */,
+				BB0000010000000000000026 /* LoginItemsView.swift */,
+			);
+			path = Startup;
 			sourceTree = "<group>";
 		};
 		GG0000020000000000000006 /* MenuBar */ = {
@@ -376,6 +399,11 @@
 				AA0000010000000000000020 /* LeftoverTreeView.swift in Sources */,
 				AA0000010000000000000021 /* UninstallConfirmationSheet.swift in Sources */,
 				AA0000010000000000000022 /* UninstallResultView.swift in Sources */,
+				AA0000010000000000000024 /* BackgroundItemsViewModel.swift in Sources */,
+				AA0000010000000000000025 /* LoginItemsViewModel.swift in Sources */,
+				AA0000010000000000000026 /* StartupComponents.swift in Sources */,
+				AA0000010000000000000027 /* BackgroundItemsView.swift in Sources */,
+				AA0000010000000000000028 /* LoginItemsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

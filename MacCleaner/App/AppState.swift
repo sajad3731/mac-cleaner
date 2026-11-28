@@ -4,11 +4,57 @@ import MacCleanerCore
 import Observation
 import SwiftUI
 
+/// Sidebar headings, in display order.
+public enum SidebarGroup: String, CaseIterable, Identifiable, Sendable {
+    case cleanup
+    case applications
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .cleanup: return String(localized: "Cleanup")
+        case .applications: return String(localized: "Applications")
+        }
+    }
+
+    public var sections: [SidebarSection] {
+        SidebarSection.allCases.filter { $0.group == self }
+    }
+}
+
 public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
     case cleanup
     case uninstaller
+    case loginItems
+    case backgroundItems
 
     public var id: String { rawValue }
+
+    public var group: SidebarGroup {
+        switch self {
+        case .cleanup: return .cleanup
+        case .uninstaller, .loginItems, .backgroundItems: return .applications
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .cleanup: return String(localized: "Cleanup")
+        case .uninstaller: return String(localized: "Uninstaller")
+        case .loginItems: return String(localized: "Login Items")
+        case .backgroundItems: return String(localized: "Background Items")
+        }
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .cleanup: return "sparkles"
+        case .uninstaller: return "shippingbox"
+        case .loginItems: return "person.badge.key"
+        case .backgroundItems: return "gearshape.2"
+        }
+    }
 }
 
 @MainActor
@@ -24,6 +70,8 @@ public final class AppState {
     public let helperClient: HelperClient
     public let cleanupViewModel = CleanupViewModel()
     public let uninstallerViewModel = UninstallerViewModel()
+    public let loginItemsViewModel = LoginItemsViewModel()
+    public let backgroundItemsViewModel: BackgroundItemsViewModel
 
     public var hasFullDiskAccess: Bool
     public var showFDAOnboardingSheet = false
@@ -44,6 +92,8 @@ public final class AppState {
             || cleanupViewModel.isConfirmationPresented
             || uninstallerViewModel.isConfirmationPresented
             || uninstallerViewModel.runningPrompt != nil
+            || loginItemsViewModel.isConfirmationPresented
+            || backgroundItemsViewModel.isConfirmationPresented
     }
 
     public var canTriggerScanOrRefresh: Bool {
@@ -53,6 +103,10 @@ public final class AppState {
             return cleanupViewModel.phase != .scanning && cleanupViewModel.phase != .cleaning
         case .uninstaller:
             return uninstallerViewModel.phase != .loading && uninstallerViewModel.phase != .uninstalling
+        case .loginItems:
+            return !loginItemsViewModel.isBusy
+        case .backgroundItems:
+            return !backgroundItemsViewModel.isBusy
         }
     }
 
@@ -63,6 +117,19 @@ public final class AppState {
             return cleanupViewModel.phase == .results && !cleanupViewModel.selectedItems.isEmpty
         case .uninstaller:
             return uninstallerViewModel.phase == .ready && !uninstallerViewModel.selectedApps.isEmpty
+        case .loginItems:
+            return !loginItemsViewModel.isBusy && !loginItemsViewModel.selectedItems.isEmpty
+        case .backgroundItems:
+            return !backgroundItemsViewModel.isBusy && !backgroundItemsViewModel.selectedItems.isEmpty
+        }
+    }
+
+    /// Menu title of the ⌘⌫ command for the current section.
+    public var primaryDestructiveActionTitle: String {
+        switch selectedSection {
+        case .cleanup: return String(localized: "Clean Selected")
+        case .uninstaller: return String(localized: "Uninstall Selected")
+        case .loginItems, .backgroundItems: return String(localized: "Remove Selected")
         }
     }
 
@@ -73,6 +140,7 @@ public final class AppState {
         let resolvedSettings = settings ?? AppSettingsStore()
         self.settings = resolvedSettings
         self.helperClient = helperClient
+        self.backgroundItemsViewModel = BackgroundItemsViewModel(helperClient: helperClient)
         self.isDryRun = DryRunConfig.isEnabled()
         self.diskCapacity = DiskSpaceService.startupVolumeCapacity()
         self.hasFullDiskAccess = PermissionsService.hasFullDiskAccess()
@@ -155,6 +223,10 @@ public final class AppState {
             cleanupViewModel.startScan(appState: self)
         case .uninstaller:
             pendingUninstallerRefresh = true
+        case .loginItems:
+            loginItemsViewModel.refresh()
+        case .backgroundItems:
+            backgroundItemsViewModel.refresh()
         }
     }
 
@@ -165,6 +237,10 @@ public final class AppState {
             cleanupViewModel.requestCleanConfirmation()
         case .uninstaller:
             pendingCleanOrUninstallTrigger = true
+        case .loginItems:
+            loginItemsViewModel.requestRemoveConfirmation()
+        case .backgroundItems:
+            backgroundItemsViewModel.requestRemoveConfirmation()
         }
     }
 
