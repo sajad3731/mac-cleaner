@@ -121,7 +121,7 @@ public actor LoginItemsService {
         let logger = try ActionLogger(operationName: "Remove Login Items", isDryRun: dryRun, logsDirectory: logsDirectory)
         var removed: [String] = []
         var failures: [StartupActionFailure] = []
-        for item in items {
+        for (index, item) in items.enumerated() {
             let path = item.path.isEmpty ? item.name : item.path
             if dryRun {
                 await logger.log(action: "REMOVE_LOGIN_ITEM", path: path, reason: "Dry run: would remove from Open at Login")
@@ -136,7 +136,13 @@ public actor LoginItemsService {
             } catch {
                 await logger.log(action: "FAILED", path: path, reason: error.localizedDescription)
                 failures.append(StartupActionFailure(name: item.name, path: path, reason: error.localizedDescription))
-                if case StartupItemError.automationDenied = error { break }
+                if case StartupItemError.automationDenied = error {
+                    // Every later item would fail the same way.
+                    for rest in items.dropFirst(index + 1) {
+                        failures.append(StartupActionFailure(name: rest.name, path: rest.path.isEmpty ? rest.name : rest.path, reason: error.localizedDescription))
+                    }
+                    break
+                }
             }
         }
         try await logger.logSummary("Removed \(removed.count) login item(s), \(failures.count) failed")

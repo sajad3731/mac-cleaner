@@ -193,7 +193,9 @@ public enum PermissionsReader {
         guard status == SQLITE_OK, let db = handle else {
             let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "SQLite error \(status)"
             sqlite3_close(handle)
-            throw status == SQLITE_AUTH || status == SQLITE_PERM ? PermissionReadError.needsFullDiskAccess : PermissionReadError.unreadable(message)
+            let denied = status == SQLITE_AUTH || status == SQLITE_PERM
+                || (status == SQLITE_CANTOPEN && !FileManager.default.isReadableFile(atPath: databasePath))
+            throw denied ? PermissionReadError.needsFullDiskAccess : PermissionReadError.unreadable(message)
         }
         defer { sqlite3_close(db) }
         sqlite3_busy_timeout(db, 1000)

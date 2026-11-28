@@ -115,7 +115,8 @@ struct TrashBinsView: View {
     private func binHeader(_ bin: TrashBin) -> some View {
         HStack(spacing: 10) {
             Toggle(isOn: Binding(
-                get: { viewModel.selectionState(of: bin) ?? true },
+                // Partly selected shows unchecked, so a click selects the whole bin.
+                get: { viewModel.selectionState(of: bin) ?? false },
                 set: { viewModel.setBinSelected(bin, $0) }
             )) { EmptyView() }
                 .toggleStyle(.checkbox)

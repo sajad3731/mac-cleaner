@@ -363,7 +363,7 @@ struct StartupItemsTests {
         let denied = LoginItemsService(provider: StubLoginItems(items: items, removeError: .automationDenied))
         let report = try await denied.remove(items, dryRun: false, logsDirectory: logs)
         #expect(report.removedIDs.isEmpty)
-        #expect(report.failures.count == 1)
+        #expect(report.failures.map(\.name) == ["A", "B"])
 
         let ok = LoginItemsService(provider: StubLoginItems(items: items, removeError: nil))
         let okReport = try await ok.remove(items, dryRun: false, logsDirectory: logs)
