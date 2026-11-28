@@ -9,6 +9,8 @@ Sections:
 3. **Trash Bins**: Show your Trash and the Trash of each mounted drive with item counts and sizes, and permanently delete all of a bin or only the items you pick.
 4. **Login Items**: List the apps that open at login (System Settings → Login Items → Open at Login) and remove them from that list. Apps are not deleted.
 5. **Background Items**: List third-party launch agents and daemons grouped by app, turn them off or on, and move their launch files to the Trash. Items whose program no longer exists are flagged as broken.
+6. **App Permissions**: List what third-party apps were allowed or denied in Privacy & Security (Camera, Microphone, Screen Recording, Accessibility, Full Disk Access, Automation, folders, and more), and reset selected permissions so the app has to ask again.
+7. **Privacy**: Remove browsing history, cookies, and form history of Safari, Chrome, Edge, Brave, Arc, Vivaldi, Opera, Chromium, and Firefox, plus macOS recent items and download history. Bookmarks and saved passwords are never touched.
 
 ## Requirements
 
@@ -141,6 +143,11 @@ Trash Bins lists `~/.Trash` and `/Volumes/<drive>/.Trashes/<uid>` for every writ
 - **Turning a job off** writes launchd's persistent override (`launchctl disable`) and boots the job out, so it stays off after a restart and can be turned back on. Agents change in your own `gui/<uid>` domain without a password; daemons live in the `system` domain, so macOS asks for an administrator password.
 - **Removing a job** boots it out and moves its plist to the Trash. Root-owned plists and daemons go through one administrator authorization (or the helper, when installed). The app that installed a job may add it back the next time it runs; turn the job off instead to keep it off.
 
+## App Permissions & Privacy
+
+- **App Permissions** reads the user and system TCC databases (`~/Library/Application Support/com.apple.TCC/TCC.db` and `/Library/Application Support/com.apple.TCC/TCC.db`) read-only, so it needs Full Disk Access. Apple's own apps and tools are hidden. **Reset** runs `tccutil reset <service> <bundle ID>`; permissions stored in the system database ask for an administrator password once. Command-line tools listed by path cannot be reset by `tccutil` and link to System Settings instead.
+- **Privacy** only deletes these files: Chromium `History`, `Visited Links`, `Top Sites`, `Shortcuts`, and `Cookies`; Firefox `cookies.sqlite` and `formhistory.sqlite` (never `places.sqlite`, which also holds bookmarks); Safari `History.db` and `Cookies.binarycookies`; the Recent Documents, Applications, Servers, and Hosts lists; and `com.apple.LaunchServices.QuarantineEventsV2`. A browser's items are skipped while it is running. Nothing is selected by default. Safari's history files are the only exception to the `~/Library/Safari` deny rule, through a dedicated path-check context.
+
 ## Dry-Run Mode & Audit Logs
 
 Launch Mac Cleaner with `-dryRun YES` to run the full scan → review → confirm → act pipeline without deleting or moving any files:
@@ -149,7 +156,7 @@ Launch Mac Cleaner with `-dryRun YES` to run the full scan → review → confir
 "./build/Mac Cleaner.app/Contents/MacOS/MacCleaner" -dryRun YES
 ```
 
-Every Cleanup, Uninstaller, Login Items, and Background Items action (deleted, trashed, turned off or on, skipped with reason, or dry-run) is written to:
+Every action in every section (deleted, trashed, turned off or on, skipped with reason, or dry-run) is written to:
 
 ```text
 ~/Library/Logs/MacCleaner/<ISO-8601 timestamp>.log
@@ -157,7 +164,7 @@ Every Cleanup, Uninstaller, Login Items, and Background Items action (deleted, t
 
 ## Keyboard Shortcuts
 
-- `⌘R`: Scan (Cleanup) / Refresh (Trash Bins, Uninstaller, Login Items, Background Items)
-- `⌘⌫`: Clean, Empty, Uninstall, or Remove selection (asks for confirmation first)
+- `⌘R`: Scan (Cleanup) / Refresh (all other sections)
+- `⌘⌫`: Clean, Empty, Uninstall, Remove, or Reset selection (asks for confirmation first)
 - `⌘F`: Search installed applications (Uninstaller)
 - `⌘,`: Open Settings

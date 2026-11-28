@@ -40,6 +40,10 @@
 		AA0000010000000000000028 /* LoginItemsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000026 /* LoginItemsView.swift */; };
 		AA0000010000000000000029 /* TrashBinsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000027 /* TrashBinsViewModel.swift */; };
 		AA0000010000000000000030 /* TrashBinsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000028 /* TrashBinsView.swift */; };
+		AA0000010000000000000031 /* PrivacyViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000029 /* PrivacyViewModel.swift */; };
+		AA0000010000000000000032 /* AppPermissionsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000030 /* AppPermissionsViewModel.swift */; };
+		AA0000010000000000000033 /* PrivacyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000031 /* PrivacyView.swift */; };
+		AA0000010000000000000034 /* AppPermissionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000032 /* AppPermissionsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -115,6 +119,10 @@
 		BB0000010000000000000026 /* LoginItemsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemsView.swift; sourceTree = "<group>"; };
 		BB0000010000000000000027 /* TrashBinsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrashBinsViewModel.swift; sourceTree = "<group>"; };
 		BB0000010000000000000028 /* TrashBinsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrashBinsView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000029 /* PrivacyViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyViewModel.swift; sourceTree = "<group>"; };
+		BB0000010000000000000030 /* AppPermissionsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPermissionsViewModel.swift; sourceTree = "<group>"; };
+		BB0000010000000000000031 /* PrivacyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000032 /* AppPermissionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPermissionsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -173,6 +181,8 @@
 			children = (
 				BB0000010000000000000011 /* CleanupViewModel.swift */,
 				BB0000010000000000000016 /* UninstallerViewModel.swift */,
+				BB0000010000000000000030 /* AppPermissionsViewModel.swift */,
+				BB0000010000000000000029 /* PrivacyViewModel.swift */,
 				BB0000010000000000000027 /* TrashBinsViewModel.swift */,
 				BB0000010000000000000022 /* BackgroundItemsViewModel.swift */,
 				BB0000010000000000000023 /* LoginItemsViewModel.swift */,
@@ -196,6 +206,7 @@
 				GG0000020000000000000004 /* Cleanup */,
 				GG0000020000000000000005 /* Uninstaller */,
 				GG0000020000000000000011 /* Startup */,
+				GG0000020000000000000012 /* Privacy */,
 				GG0000020000000000000006 /* MenuBar */,
 				GG0000020000000000000007 /* Settings */,
 				GG0000020000000000000010 /* Onboarding */,
@@ -243,6 +254,15 @@
 				BB0000010000000000000026 /* LoginItemsView.swift */,
 			);
 			path = Startup;
+			sourceTree = "<group>";
+		};
+		GG0000020000000000000012 /* Privacy */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000031 /* PrivacyView.swift */,
+				BB0000010000000000000032 /* AppPermissionsView.swift */,
+			);
+			path = Privacy;
 			sourceTree = "<group>";
 		};
 		GG0000020000000000000006 /* MenuBar */ = {
@@ -405,6 +425,10 @@
 				AA0000010000000000000020 /* LeftoverTreeView.swift in Sources */,
 				AA0000010000000000000021 /* UninstallConfirmationSheet.swift in Sources */,
 				AA0000010000000000000022 /* UninstallResultView.swift in Sources */,
+				AA0000010000000000000034 /* AppPermissionsView.swift in Sources */,
+				AA0000010000000000000033 /* PrivacyView.swift in Sources */,
+				AA0000010000000000000032 /* AppPermissionsViewModel.swift in Sources */,
+				AA0000010000000000000031 /* PrivacyViewModel.swift in Sources */,
 				AA0000010000000000000030 /* TrashBinsView.swift in Sources */,
 				AA0000010000000000000029 /* TrashBinsViewModel.swift in Sources */,
 				AA0000010000000000000024 /* BackgroundItemsViewModel.swift in Sources */,

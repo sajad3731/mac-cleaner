@@ -32,6 +32,10 @@ struct MainSplitView: View {
                     LoginItemsView(appState: appState)
                 case .backgroundItems:
                     BackgroundItemsView(appState: appState)
+                case .appPermissions:
+                    AppPermissionsView(appState: appState)
+                case .privacy:
+                    PrivacyView(appState: appState)
                 }
             }
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)

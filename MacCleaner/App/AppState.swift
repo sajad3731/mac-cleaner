@@ -8,6 +8,7 @@ import SwiftUI
 public enum SidebarGroup: String, CaseIterable, Identifiable, Sendable {
     case cleanup
     case applications
+    case protection
 
     public var id: String { rawValue }
 
@@ -15,6 +16,7 @@ public enum SidebarGroup: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .cleanup: return String(localized: "Cleanup")
         case .applications: return String(localized: "Applications")
+        case .protection: return String(localized: "Protection")
         }
     }
 
@@ -29,13 +31,16 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
     case uninstaller
     case loginItems
     case backgroundItems
+    case appPermissions
+    case privacy
 
     public var id: String { rawValue }
 
     public var group: SidebarGroup {
         switch self {
         case .cleanup, .trashBins: return .cleanup
-        case .uninstaller, .loginItems, .backgroundItems: return .applications
+        case .uninstaller, .loginItems, .backgroundItems, .appPermissions: return .applications
+        case .privacy: return .protection
         }
     }
 
@@ -46,6 +51,8 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         case .uninstaller: return String(localized: "Uninstaller")
         case .loginItems: return String(localized: "Login Items")
         case .backgroundItems: return String(localized: "Background Items")
+        case .appPermissions: return String(localized: "App Permissions")
+        case .privacy: return String(localized: "Privacy")
         }
     }
 
@@ -56,6 +63,8 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         case .uninstaller: return "shippingbox"
         case .loginItems: return "person.badge.key"
         case .backgroundItems: return "gearshape.2"
+        case .appPermissions: return "lock.shield"
+        case .privacy: return "hand.raised"
         }
     }
 }
@@ -75,6 +84,8 @@ public final class AppState {
     public let uninstallerViewModel = UninstallerViewModel()
     public let trashBinsViewModel = TrashBinsViewModel()
     public let loginItemsViewModel = LoginItemsViewModel()
+    public let appPermissionsViewModel = AppPermissionsViewModel()
+    public let privacyViewModel = PrivacyViewModel()
     public let backgroundItemsViewModel: BackgroundItemsViewModel
 
     public var hasFullDiskAccess: Bool
@@ -99,6 +110,8 @@ public final class AppState {
             || trashBinsViewModel.isConfirmationPresented
             || loginItemsViewModel.isConfirmationPresented
             || backgroundItemsViewModel.isConfirmationPresented
+            || appPermissionsViewModel.isConfirmationPresented
+            || privacyViewModel.isConfirmationPresented
     }
 
     public var canTriggerScanOrRefresh: Bool {
@@ -114,6 +127,10 @@ public final class AppState {
             return !loginItemsViewModel.isBusy
         case .backgroundItems:
             return !backgroundItemsViewModel.isBusy
+        case .appPermissions:
+            return !appPermissionsViewModel.isBusy
+        case .privacy:
+            return !privacyViewModel.isBusy
         }
     }
 
@@ -130,6 +147,10 @@ public final class AppState {
             return !loginItemsViewModel.isBusy && !loginItemsViewModel.selectedItems.isEmpty
         case .backgroundItems:
             return !backgroundItemsViewModel.isBusy && !backgroundItemsViewModel.selectedItems.isEmpty
+        case .appPermissions:
+            return !appPermissionsViewModel.isBusy && !appPermissionsViewModel.selectedGrants.isEmpty
+        case .privacy:
+            return !privacyViewModel.isBusy && !privacyViewModel.selectedItems.isEmpty
         }
     }
 
@@ -139,7 +160,8 @@ public final class AppState {
         case .cleanup: return String(localized: "Clean Selected")
         case .trashBins: return String(localized: "Empty Selected")
         case .uninstaller: return String(localized: "Uninstall Selected")
-        case .loginItems, .backgroundItems: return String(localized: "Remove Selected")
+        case .loginItems, .backgroundItems, .privacy: return String(localized: "Remove Selected")
+        case .appPermissions: return String(localized: "Reset Selected")
         }
     }
 
@@ -239,6 +261,10 @@ public final class AppState {
             loginItemsViewModel.refresh()
         case .backgroundItems:
             backgroundItemsViewModel.refresh()
+        case .appPermissions:
+            appPermissionsViewModel.refresh()
+        case .privacy:
+            privacyViewModel.scan()
         }
     }
 
@@ -255,6 +281,10 @@ public final class AppState {
             loginItemsViewModel.requestRemoveConfirmation()
         case .backgroundItems:
             backgroundItemsViewModel.requestRemoveConfirmation()
+        case .appPermissions:
+            appPermissionsViewModel.requestResetConfirmation()
+        case .privacy:
+            privacyViewModel.requestCleanConfirmation()
         }
     }
 
