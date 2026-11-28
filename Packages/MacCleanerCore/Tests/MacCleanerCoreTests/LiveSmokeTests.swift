@@ -61,6 +61,24 @@ struct LiveSmokeTests {
         return url
     }
 
+    @Test("Samples memory, CPU, and heavy processes; dry-run maintenance runs nothing")
+    func performanceAndMaintenance() async throws {
+        let monitor = PerformanceMonitor()
+        _ = monitor.sample()
+        try await Task.sleep(for: .seconds(1))
+        let snapshot = monitor.sample()
+        let memory = snapshot.memory
+        print("[live] memory used \(memory.usedBytes.formatted(.byteCount(style: .memory))) of \(memory.totalBytes.formatted(.byteCount(style: .memory))), app \(memory.appBytes.formatted(.byteCount(style: .memory))), wired \(memory.wiredBytes.formatted(.byteCount(style: .memory))), compressed \(memory.compressedBytes.formatted(.byteCount(style: .memory))), swap \(memory.swapUsedBytes.formatted(.byteCount(style: .memory))), pressure \(memory.pressure)")
+        print("[live] cpu busy \(Int(snapshot.cpu.busyFraction * 100))% load \(snapshot.cpu.loadAverage.0)")
+        for process in snapshot.processes.sorted(by: { $0.memoryBytes > $1.memoryBytes }).prefix(5) {
+            print("[live] process \(process.name) cpu \(Int(process.cpuFraction * 100))% mem \(process.memoryBytes.formatted(.byteCount(style: .memory))) canQuit=\(process.canQuit)")
+        }
+        let logs = try tempLogs()
+        defer { try? FileManager.default.removeItem(at: logs) }
+        let results = try await MaintenanceRunner().run(Set(MaintenanceTaskID.allCases), dryRun: true, logsDirectory: logs)
+        #expect(results.allSatisfy { $0.isDryRun })
+    }
+
     @Test("Lists privacy items and app permissions; dry runs change nothing")
     func privacyAndPermissions() async throws {
         let logs = try tempLogs()
