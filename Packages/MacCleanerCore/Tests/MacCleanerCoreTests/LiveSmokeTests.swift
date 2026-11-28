@@ -61,6 +61,35 @@ struct LiveSmokeTests {
         return url
     }
 
+    @Test("Lists privacy items and app permissions; dry runs change nothing")
+    func privacyAndPermissions() async throws {
+        let logs = try tempLogs()
+        defer { try? FileManager.default.removeItem(at: logs) }
+        let running = await MainActor.run { Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)) }
+        let sources = PrivacyScanner.scan(runningBundleIDs: running)
+        for source in sources {
+            for item in source.items {
+                print("[live] privacy \(source.name) running=\(source.isRunning) \(item.kind.rawValue): \(item.paths.count) file(s), fda=\(item.needsFullDiskAccess)")
+            }
+        }
+        let items = sources.flatMap(\.items)
+        let paths = items.flatMap(\.paths)
+        let report = try await PrivacyCleaner().clean(items: items, sources: sources, runningBundleIDs: running, dryRun: true, logsDirectory: logs, restartSharedFileList: {
+            Issue.record("Dry run must not restart sharedfilelistd")
+        })
+        #expect(report.isDryRun)
+        #expect(paths.allSatisfy { FileManager.default.fileExists(atPath: $0) })
+
+        do {
+            let grants = try PermissionsReader.readAll()
+            let services = Set(grants.map { $0.info.title }).sorted()
+            print("[live] permissions: \(grants.count) grant(s) in \(services)")
+            #expect(grants.allSatisfy { !$0.client.hasPrefix("com.apple.") })
+        } catch PermissionReadError.needsFullDiskAccess {
+            print("[live] permissions: needs Full Disk Access")
+        }
+    }
+
     @Test("Lists this Mac's Trash bins; dry-run emptying keeps every item")
     func trashBins() async throws {
         let logs = try tempLogs()

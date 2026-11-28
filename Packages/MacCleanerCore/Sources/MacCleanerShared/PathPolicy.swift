@@ -43,6 +43,9 @@ public enum PathValidationContext: Sendable {
     case directoryContents(allowedRoots: [String])
     /// Whole .app bundle uninstall target (only allowed in /Applications or ~/Applications).
     case applicationBundle(allowedRoots: [String])
+    /// Browser history, cookies, and recent-items files. Like `cleanupOrLeftover`, except that the
+    /// exact Safari history database files are exempt from the `~/Library/Safari` deny entry.
+    case privacyData(allowedRoots: [String])
 }
 
 /// Shared allowlist / denylist and anti-symlink/TOCTOU path validator enforced by both app and helper.
@@ -191,6 +194,9 @@ public struct PathPolicy: Sendable {
         case .applicationBundle(let roots):
             allowedRoots = roots.map(Self.cleanLexicalPath)
             allowExactRootMatch = false
+        case .privacyData(let roots):
+            allowedRoots = roots.map(Self.cleanLexicalPath)
+            allowExactRootMatch = false
         }
 
         let resolvedRoots = allowedRoots.map { resolvePathForContainmentCheck($0) }
@@ -290,6 +296,10 @@ public struct PathPolicy: Sendable {
             "Library/Safari"
         ]
         for home in homeRoots {
+            if case .privacyData = context,
+               Self.safariHistoryFileNames.contains(where: { clean == "\(home)/Library/Safari/\($0)" }) {
+                continue
+            }
             for subpath in homeDeniedSubpaths {
                 let deniedPath = "\(home)/\(subpath)"
                 if isPath(clean, withinAnyOf: [deniedPath], allowExactMatch: true) {
@@ -322,7 +332,7 @@ public struct PathPolicy: Sendable {
                 switch context {
                 case .applicationBundle:
                     break
-                case .cleanupOrLeftover, .directoryContents:
+                case .cleanupOrLeftover, .directoryContents, .privacyData:
                     if !isInTrash {
                         throw PathValidationError.insideApplicationBundle
                     }
@@ -330,6 +340,11 @@ public struct PathPolicy: Sendable {
             }
         }
     }
+
+    /// The only files under `~/Library/Safari` that may ever be deleted (with `.privacyData`).
+    public static let safariHistoryFileNames: [String] = [
+        "History.db", "History.db-wal", "History.db-shm", "History.db-lock"
+    ]
 
     private func isVarFoldersSessionTempPath(_ cleanPath: String) -> Bool {
         let components = (cleanPath as NSString).pathComponents
