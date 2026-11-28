@@ -50,6 +50,7 @@ public final class AppSettingsStore {
         static let oldInstallerAgeThresholdDays = "settings.oldInstallerAgeThresholdDays"
         static let exclusions = "settings.exclusions"
         static let didShowFDAOnboarding = "onboarding.didShowFDA"
+        static let checkAppUpdatesOnline = "settings.checkAppUpdatesOnline"
         static let lastScanDate = "stats.lastScanDate"
         static let lastScanJunkBytes = "stats.lastScanJunkBytes"
     }
@@ -90,6 +91,12 @@ public final class AppSettingsStore {
         didSet { persistExclusions() }
     }
 
+    /// Off by default: App Updater contacts each app's update feed, the App Store lookup API,
+    /// and Homebrew only after the user turns this on.
+    public var checkAppUpdatesOnline: Bool {
+        didSet { defaults.set(checkAppUpdatesOnline, forKey: Keys.checkAppUpdatesOnline) }
+    }
+
     public var didShowFDAOnboarding: Bool {
         didSet { defaults.set(didShowFDAOnboarding, forKey: Keys.didShowFDAOnboarding) }
     }
@@ -107,6 +114,7 @@ public final class AppSettingsStore {
         self.oldInstallerAgeThresholdDays = max(1, min(365, storedInstallerDays))
 
         self.didShowFDAOnboarding = userDefaults.bool(forKey: Keys.didShowFDAOnboarding)
+        self.checkAppUpdatesOnline = userDefaults.bool(forKey: Keys.checkAppUpdatesOnline)
 
         if let data = userDefaults.data(forKey: Keys.exclusions),
            let decoded = try? JSONDecoder().decode([ExclusionEntry].self, from: data) {

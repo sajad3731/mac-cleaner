@@ -61,6 +61,22 @@ struct LiveSmokeTests {
         return url
     }
 
+    @Test("Checks this Mac's apps for updates online", .enabled(if: ProcessInfo.processInfo.environment["MACCLEANER_LIVE_NETWORK"] == "1"))
+    func appUpdates() async throws {
+        let started = Date()
+        let apps = await AppInventory().discoverApplications()
+        let candidates = apps.compactMap(UpdateCandidate.from)
+        print("[live] updater: \(candidates.count) apps, \(candidates.filter { $0.sparkleFeed != nil }.count) Sparkle, \(candidates.filter(\.isAppStoreApp).count) App Store")
+        let report = await AppUpdateChecker().check(candidates)
+        print("[live] updater: \(report.updates.count) update(s), \(report.upToDateCount) current, \(report.uncheckedCount) unchecked, \(report.failures.count) failed in \(String(format: "%.1f", Date().timeIntervalSince(started)))s")
+        for update in report.updates {
+            print("[live] update \(update.appName) \(update.installedVersion) -> \(update.latestVersion) via \(update.source.title)")
+        }
+        for failure in report.failures {
+            print("[live] update failed \(failure.appName) (\(failure.source)): \(failure.reason)")
+        }
+    }
+
     @Test("Malware scan of this Mac; dry-run removal moves nothing")
     func malwareScan() async throws {
         let logs = try tempLogs()
