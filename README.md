@@ -11,6 +11,8 @@ Sections:
 5. **Background Items**: List third-party launch agents and daemons grouped by app, turn them off or on, and move their launch files to the Trash. Items whose program no longer exists are flagged as broken.
 6. **App Permissions**: List what third-party apps were allowed or denied in Privacy & Security (Camera, Microphone, Screen Recording, Accessibility, Full Disk Access, Automation, folders, and more), and reset selected permissions so the app has to ask again.
 7. **Privacy**: Remove browsing history, cookies, and form history of Safari, Chrome, Edge, Brave, Arc, Vivaldi, Opera, Chromium, and Firefox, plus macOS recent items and download history. Bookmarks and saved passwords are never touched.
+8. **Maintenance**: Run fixed system tasks: flush the DNS cache, free up RAM (`purge`), rebuild Launch Services, reset Quick Look and font caches, thin local Time Machine snapshots, verify the startup disk, and reindex Spotlight.
+9. **Performance**: Live memory (used, app, wired, compressed, cached, swap, pressure), CPU load, and uptime, with the heaviest processes by CPU or memory and Quit / Force Quit for your own apps and processes.
 
 ## Requirements
 
@@ -147,6 +149,12 @@ Trash Bins lists `~/.Trash` and `/Volumes/<drive>/.Trashes/<uid>` for every writ
 
 - **App Permissions** reads the user and system TCC databases (`~/Library/Application Support/com.apple.TCC/TCC.db` and `/Library/Application Support/com.apple.TCC/TCC.db`) read-only, so it needs Full Disk Access. Apple's own apps and tools are hidden. **Reset** runs `tccutil reset <service> <bundle ID>`; permissions stored in the system database ask for an administrator password once. Command-line tools listed by path cannot be reset by `tccutil` and link to System Settings instead.
 - **Privacy** only deletes these files: Chromium `History`, `Visited Links`, `Top Sites`, `Shortcuts`, and `Cookies`; Firefox `cookies.sqlite` and `formhistory.sqlite` (never `places.sqlite`, which also holds bookmarks); Safari `History.db` and `Cookies.binarycookies`; the Recent Documents, Applications, Servers, and Hosts lists; and `com.apple.LaunchServices.QuarantineEventsV2`. A browser's items are skipped while it is running. Nothing is selected by default. Safari's history files are the only exception to the `~/Library/Safari` deny rule, through a dedicated path-check context.
+
+## Maintenance & Performance
+
+- Every maintenance task is a fixed command list with absolute tool paths; nothing typed by the user reaches a shell. Tasks that need root (Flush DNS Cache, Free Up RAM, Thin Time Machine Snapshots, Reindex Spotlight) run in one administrator-authorized script, so macOS asks for the password once per run. Each task's last output lines are shown in the results, and the last successful run date is remembered.
+- Rebuild Launch Services runs `lsregister -r -f -all local,system,user` and `lsregister -gc`; it never deletes the database. Verify Startup Disk runs `diskutil verifyVolume /`, which is read-only.
+- Performance samples every two seconds while the section is visible. Memory follows Activity Monitor's "Memory Used" (app memory + wired + compressed). Only your own processes are listed; macOS processes and those that keep the session running (Finder, Dock, WindowServer, loginwindow, and others) cannot be quit from here.
 
 ## Dry-Run Mode & Audit Logs
 

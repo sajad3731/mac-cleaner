@@ -36,6 +36,10 @@ struct MainSplitView: View {
                     AppPermissionsView(appState: appState)
                 case .privacy:
                     PrivacyView(appState: appState)
+                case .maintenance:
+                    MaintenanceView(appState: appState)
+                case .performance:
+                    PerformanceView(appState: appState)
                 }
             }
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)

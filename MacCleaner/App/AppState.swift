@@ -9,6 +9,7 @@ public enum SidebarGroup: String, CaseIterable, Identifiable, Sendable {
     case cleanup
     case applications
     case protection
+    case speed
 
     public var id: String { rawValue }
 
@@ -17,6 +18,7 @@ public enum SidebarGroup: String, CaseIterable, Identifiable, Sendable {
         case .cleanup: return String(localized: "Cleanup")
         case .applications: return String(localized: "Applications")
         case .protection: return String(localized: "Protection")
+        case .speed: return String(localized: "Speed")
         }
     }
 
@@ -28,19 +30,22 @@ public enum SidebarGroup: String, CaseIterable, Identifiable, Sendable {
 public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
     case cleanup
     case trashBins
+    case maintenance
     case uninstaller
     case loginItems
     case backgroundItems
     case appPermissions
     case privacy
+    case performance
 
     public var id: String { rawValue }
 
     public var group: SidebarGroup {
         switch self {
-        case .cleanup, .trashBins: return .cleanup
+        case .cleanup, .trashBins, .maintenance: return .cleanup
         case .uninstaller, .loginItems, .backgroundItems, .appPermissions: return .applications
         case .privacy: return .protection
+        case .performance: return .speed
         }
     }
 
@@ -48,6 +53,8 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .cleanup: return String(localized: "Cleanup")
         case .trashBins: return String(localized: "Trash Bins")
+        case .maintenance: return String(localized: "Maintenance")
+        case .performance: return String(localized: "Performance")
         case .uninstaller: return String(localized: "Uninstaller")
         case .loginItems: return String(localized: "Login Items")
         case .backgroundItems: return String(localized: "Background Items")
@@ -60,6 +67,8 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .cleanup: return "sparkles"
         case .trashBins: return "trash"
+        case .maintenance: return "wrench.and.screwdriver"
+        case .performance: return "gauge.with.dots.needle.67percent"
         case .uninstaller: return "shippingbox"
         case .loginItems: return "person.badge.key"
         case .backgroundItems: return "gearshape.2"
@@ -83,6 +92,8 @@ public final class AppState {
     public let cleanupViewModel = CleanupViewModel()
     public let uninstallerViewModel = UninstallerViewModel()
     public let trashBinsViewModel = TrashBinsViewModel()
+    public let maintenanceViewModel = MaintenanceViewModel()
+    public let performanceViewModel = PerformanceViewModel()
     public let loginItemsViewModel = LoginItemsViewModel()
     public let appPermissionsViewModel = AppPermissionsViewModel()
     public let privacyViewModel = PrivacyViewModel()
@@ -112,6 +123,8 @@ public final class AppState {
             || backgroundItemsViewModel.isConfirmationPresented
             || appPermissionsViewModel.isConfirmationPresented
             || privacyViewModel.isConfirmationPresented
+            || maintenanceViewModel.isConfirmationPresented
+            || performanceViewModel.quitRequest != nil
     }
 
     public var canTriggerScanOrRefresh: Bool {
@@ -131,6 +144,10 @@ public final class AppState {
             return !appPermissionsViewModel.isBusy
         case .privacy:
             return !privacyViewModel.isBusy
+        case .maintenance:
+            return false
+        case .performance:
+            return true
         }
     }
 
@@ -151,6 +168,10 @@ public final class AppState {
             return !appPermissionsViewModel.isBusy && !appPermissionsViewModel.selectedGrants.isEmpty
         case .privacy:
             return !privacyViewModel.isBusy && !privacyViewModel.selectedItems.isEmpty
+        case .maintenance:
+            return !maintenanceViewModel.isBusy && !maintenanceViewModel.selectedIDs.isEmpty
+        case .performance:
+            return false
         }
     }
 
@@ -162,6 +183,8 @@ public final class AppState {
         case .uninstaller: return String(localized: "Uninstall Selected")
         case .loginItems, .backgroundItems, .privacy: return String(localized: "Remove Selected")
         case .appPermissions: return String(localized: "Reset Selected")
+        case .maintenance: return String(localized: "Run Selected")
+        case .performance: return String(localized: "Clean Selected")
         }
     }
 
@@ -265,6 +288,10 @@ public final class AppState {
             appPermissionsViewModel.refresh()
         case .privacy:
             privacyViewModel.scan()
+        case .maintenance:
+            break
+        case .performance:
+            Task { await performanceViewModel.sampleOnce() }
         }
     }
 
@@ -285,6 +312,10 @@ public final class AppState {
             appPermissionsViewModel.requestResetConfirmation()
         case .privacy:
             privacyViewModel.requestCleanConfirmation()
+        case .maintenance:
+            maintenanceViewModel.requestRunConfirmation()
+        case .performance:
+            break
         }
     }
 
