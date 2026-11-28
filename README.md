@@ -10,9 +10,10 @@ Sections:
 4. **Login Items**: List the apps that open at login (System Settings → Login Items → Open at Login) and remove them from that list. Apps are not deleted.
 5. **Background Items**: List third-party launch agents and daemons grouped by app, turn them off or on, and move their launch files to the Trash. Items whose program no longer exists are flagged as broken.
 6. **App Permissions**: List what third-party apps were allowed or denied in Privacy & Security (Camera, Microphone, Screen Recording, Accessibility, Full Disk Access, Automation, folders, and more), and reset selected permissions so the app has to ask again.
-7. **Privacy**: Remove browsing history, cookies, and form history of Safari, Chrome, Edge, Brave, Arc, Vivaldi, Opera, Chromium, and Firefox, plus macOS recent items and download history. Bookmarks and saved passwords are never touched.
-8. **Maintenance**: Run fixed system tasks: flush the DNS cache, free up RAM (`purge`), rebuild Launch Services, reset Quick Look and font caches, thin local Time Machine snapshots, verify the startup disk, and reindex Spotlight.
-9. **Performance**: Live memory (used, app, wired, compressed, cached, swap, pressure), CPU load, and uptime, with the heaviest processes by CPU or memory and Quit / Force Quit for your own apps and processes.
+7. **Malware Finder**: Offline scan of launch agents and daemons, login items, apps, Downloads, root helper tools, authorization plug-ins, legacy StartupItems, and cron jobs, using Apple's on-disk XProtect signatures, a built-in list of known adware and unwanted programs, and code-signing checks. Flagged items move to the Trash. It does not replace a full antivirus.
+8. **Privacy**: Remove browsing history, cookies, and form history of Safari, Chrome, Edge, Brave, Arc, Vivaldi, Opera, Chromium, and Firefox, plus macOS recent items and download history. Bookmarks and saved passwords are never touched.
+9. **Maintenance**: Run fixed system tasks: flush the DNS cache, free up RAM (`purge`), rebuild Launch Services, reset Quick Look and font caches, thin local Time Machine snapshots, verify the startup disk, and reindex Spotlight.
+10. **Performance**: Live memory (used, app, wired, compressed, cached, swap, pressure), CPU load, and uptime, with the heaviest processes by CPU or memory and Quit / Force Quit for your own apps and processes.
 
 ## Requirements
 
@@ -149,6 +150,14 @@ Trash Bins lists `~/.Trash` and `/Volumes/<drive>/.Trashes/<uid>` for every writ
 
 - **App Permissions** reads the user and system TCC databases (`~/Library/Application Support/com.apple.TCC/TCC.db` and `/Library/Application Support/com.apple.TCC/TCC.db`) read-only, so it needs Full Disk Access. Apple's own apps and tools are hidden. **Reset** runs `tccutil reset <service> <bundle ID>`; permissions stored in the system database ask for an administrator password once. Command-line tools listed by path cannot be reset by `tccutil` and link to System Settings instead.
 - **Privacy** only deletes these files: Chromium `History`, `Visited Links`, `Top Sites`, `Shortcuts`, and `Cookies`; Firefox `cookies.sqlite` and `formhistory.sqlite` (never `places.sqlite`, which also holds bookmarks); Safari `History.db` and `Cookies.binarycookies`; the Recent Documents, Applications, Servers, and Hosts lists; and `com.apple.LaunchServices.QuarantineEventsV2`. A browser's items are skipped while it is running. Nothing is selected by default. Safari's history files are the only exception to the `~/Library/Safari` deny rule, through a dedicated path-check context.
+
+## Malware Finder
+
+- **Offline only.** No file, hash, or name leaves the Mac. Signature checks run with network access disabled.
+- **XProtect:** reads Apple's legacy signature file (`/Library/Apple/System/Library/CoreServices/XProtect.bundle/Contents/Resources/XProtect.plist`), which macOS keeps updated, and matches its SHA-1 identities and byte patterns (including `??` and `*` wildcards) with Match / MatchAll / MatchAny logic. Rule shapes it cannot read are skipped, never treated as matches. Byte rules run on code that is not signed by an identified developer and on everything in Downloads; notarized code was already scanned by Apple. The YARA rules in the same bundle need a YARA engine and are not used.
+- **Heuristics:** launch jobs that use an Apple name but run non-Apple code, run scripts (`sh -c`, `osascript`, `curl`), run programs from hidden or temporary folders, or run programs that are unsigned, ad-hoc signed, or signed by an unknown certificate; broken signatures; root helpers without a Developer ID; authorization plug-ins; StartupItems; cron jobs. Homebrew, MacPorts, Nix, and common developer folders (`~/.local`, `~/.nvm`, `~/.cargo`, and others) are rated low risk.
+- **Speed:** resources are never hashed, and main executables over 64 MB are checked for certificate and structure only; macOS hashes them itself at launch.
+- **Removing:** launch jobs are booted out and their plists, apps, and files go to the Trash (root-owned items with one administrator authorization), so a false positive can be put back. Findings can be ignored; cron jobs and authorization plug-ins are reported for removal by hand.
 
 ## Maintenance & Performance
 

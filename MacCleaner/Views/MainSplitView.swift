@@ -34,6 +34,8 @@ struct MainSplitView: View {
                     BackgroundItemsView(appState: appState)
                 case .appPermissions:
                     AppPermissionsView(appState: appState)
+                case .malware:
+                    MalwareView(appState: appState)
                 case .privacy:
                     PrivacyView(appState: appState)
                 case .maintenance:

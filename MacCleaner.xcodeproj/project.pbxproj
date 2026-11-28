@@ -48,6 +48,8 @@
 		AA0000010000000000000036 /* PerformanceViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000034 /* PerformanceViewModel.swift */; };
 		AA0000010000000000000037 /* MaintenanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000035 /* MaintenanceView.swift */; };
 		AA0000010000000000000038 /* PerformanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000036 /* PerformanceView.swift */; };
+		AA0000010000000000000039 /* MalwareViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000037 /* MalwareViewModel.swift */; };
+		AA0000010000000000000040 /* MalwareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000038 /* MalwareView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -131,6 +133,8 @@
 		BB0000010000000000000034 /* PerformanceViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceViewModel.swift; sourceTree = "<group>"; };
 		BB0000010000000000000035 /* MaintenanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaintenanceView.swift; sourceTree = "<group>"; };
 		BB0000010000000000000036 /* PerformanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000037 /* MalwareViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MalwareViewModel.swift; sourceTree = "<group>"; };
+		BB0000010000000000000038 /* MalwareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MalwareView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -189,6 +193,7 @@
 			children = (
 				BB0000010000000000000011 /* CleanupViewModel.swift */,
 				BB0000010000000000000016 /* UninstallerViewModel.swift */,
+				BB0000010000000000000037 /* MalwareViewModel.swift */,
 				BB0000010000000000000034 /* PerformanceViewModel.swift */,
 				BB0000010000000000000033 /* MaintenanceViewModel.swift */,
 				BB0000010000000000000030 /* AppPermissionsViewModel.swift */,
@@ -271,6 +276,7 @@
 			isa = PBXGroup;
 			children = (
 				BB0000010000000000000031 /* PrivacyView.swift */,
+				BB0000010000000000000038 /* MalwareView.swift */,
 				BB0000010000000000000032 /* AppPermissionsView.swift */,
 			);
 			path = Privacy;
@@ -445,6 +451,8 @@
 				AA0000010000000000000020 /* LeftoverTreeView.swift in Sources */,
 				AA0000010000000000000021 /* UninstallConfirmationSheet.swift in Sources */,
 				AA0000010000000000000022 /* UninstallResultView.swift in Sources */,
+				AA0000010000000000000040 /* MalwareView.swift in Sources */,
+				AA0000010000000000000039 /* MalwareViewModel.swift in Sources */,
 				AA0000010000000000000038 /* PerformanceView.swift in Sources */,
 				AA0000010000000000000037 /* MaintenanceView.swift in Sources */,
 				AA0000010000000000000036 /* PerformanceViewModel.swift in Sources */,

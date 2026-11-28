@@ -35,6 +35,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
     case loginItems
     case backgroundItems
     case appPermissions
+    case malware
     case privacy
     case performance
 
@@ -44,7 +45,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .cleanup, .trashBins, .maintenance: return .cleanup
         case .uninstaller, .loginItems, .backgroundItems, .appPermissions: return .applications
-        case .privacy: return .protection
+        case .malware, .privacy: return .protection
         case .performance: return .speed
         }
     }
@@ -59,6 +60,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         case .loginItems: return String(localized: "Login Items")
         case .backgroundItems: return String(localized: "Background Items")
         case .appPermissions: return String(localized: "App Permissions")
+        case .malware: return String(localized: "Malware Finder")
         case .privacy: return String(localized: "Privacy")
         }
     }
@@ -73,6 +75,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         case .loginItems: return "person.badge.key"
         case .backgroundItems: return "gearshape.2"
         case .appPermissions: return "lock.shield"
+        case .malware: return "ladybug"
         case .privacy: return "hand.raised"
         }
     }
@@ -98,6 +101,7 @@ public final class AppState {
     public let appPermissionsViewModel = AppPermissionsViewModel()
     public let privacyViewModel = PrivacyViewModel()
     public let backgroundItemsViewModel: BackgroundItemsViewModel
+    public let malwareViewModel: MalwareViewModel
 
     public var hasFullDiskAccess: Bool
     public var showFDAOnboardingSheet = false
@@ -123,6 +127,7 @@ public final class AppState {
             || backgroundItemsViewModel.isConfirmationPresented
             || appPermissionsViewModel.isConfirmationPresented
             || privacyViewModel.isConfirmationPresented
+            || malwareViewModel.isConfirmationPresented
             || maintenanceViewModel.isConfirmationPresented
             || performanceViewModel.quitRequest != nil
     }
@@ -144,6 +149,8 @@ public final class AppState {
             return !appPermissionsViewModel.isBusy
         case .privacy:
             return !privacyViewModel.isBusy
+        case .malware:
+            return !malwareViewModel.isBusy
         case .maintenance:
             return false
         case .performance:
@@ -168,6 +175,8 @@ public final class AppState {
             return !appPermissionsViewModel.isBusy && !appPermissionsViewModel.selectedGrants.isEmpty
         case .privacy:
             return !privacyViewModel.isBusy && !privacyViewModel.selectedItems.isEmpty
+        case .malware:
+            return !malwareViewModel.isBusy && !malwareViewModel.selectedFindings.isEmpty
         case .maintenance:
             return !maintenanceViewModel.isBusy && !maintenanceViewModel.selectedIDs.isEmpty
         case .performance:
@@ -181,7 +190,7 @@ public final class AppState {
         case .cleanup: return String(localized: "Clean Selected")
         case .trashBins: return String(localized: "Empty Selected")
         case .uninstaller: return String(localized: "Uninstall Selected")
-        case .loginItems, .backgroundItems, .privacy: return String(localized: "Remove Selected")
+        case .loginItems, .backgroundItems, .privacy, .malware: return String(localized: "Remove Selected")
         case .appPermissions: return String(localized: "Reset Selected")
         case .maintenance: return String(localized: "Run Selected")
         case .performance: return String(localized: "Clean Selected")
@@ -196,6 +205,7 @@ public final class AppState {
         self.settings = resolvedSettings
         self.helperClient = helperClient
         self.backgroundItemsViewModel = BackgroundItemsViewModel(helperClient: helperClient)
+        self.malwareViewModel = MalwareViewModel(helperClient: helperClient)
         self.isDryRun = DryRunConfig.isEnabled()
         self.diskCapacity = DiskSpaceService.startupVolumeCapacity()
         self.hasFullDiskAccess = PermissionsService.hasFullDiskAccess()
@@ -288,6 +298,8 @@ public final class AppState {
             appPermissionsViewModel.refresh()
         case .privacy:
             privacyViewModel.scan()
+        case .malware:
+            malwareViewModel.scan()
         case .maintenance:
             break
         case .performance:
@@ -312,6 +324,8 @@ public final class AppState {
             appPermissionsViewModel.requestResetConfirmation()
         case .privacy:
             privacyViewModel.requestCleanConfirmation()
+        case .malware:
+            malwareViewModel.requestRemoveConfirmation()
         case .maintenance:
             maintenanceViewModel.requestRunConfirmation()
         case .performance:
