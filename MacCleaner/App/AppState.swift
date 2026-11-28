@@ -32,6 +32,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
     case trashBins
     case maintenance
     case uninstaller
+    case appUpdater
     case loginItems
     case backgroundItems
     case appPermissions
@@ -44,7 +45,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
     public var group: SidebarGroup {
         switch self {
         case .cleanup, .trashBins, .maintenance: return .cleanup
-        case .uninstaller, .loginItems, .backgroundItems, .appPermissions: return .applications
+        case .uninstaller, .appUpdater, .loginItems, .backgroundItems, .appPermissions: return .applications
         case .malware, .privacy: return .protection
         case .performance: return .speed
         }
@@ -57,6 +58,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         case .maintenance: return String(localized: "Maintenance")
         case .performance: return String(localized: "Performance")
         case .uninstaller: return String(localized: "Uninstaller")
+        case .appUpdater: return String(localized: "App Updater")
         case .loginItems: return String(localized: "Login Items")
         case .backgroundItems: return String(localized: "Background Items")
         case .appPermissions: return String(localized: "App Permissions")
@@ -72,6 +74,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Sendable {
         case .maintenance: return "wrench.and.screwdriver"
         case .performance: return "gauge.with.dots.needle.67percent"
         case .uninstaller: return "shippingbox"
+        case .appUpdater: return "arrow.down.app"
         case .loginItems: return "person.badge.key"
         case .backgroundItems: return "gearshape.2"
         case .appPermissions: return "lock.shield"
@@ -98,6 +101,7 @@ public final class AppState {
     public let maintenanceViewModel = MaintenanceViewModel()
     public let performanceViewModel = PerformanceViewModel()
     public let loginItemsViewModel = LoginItemsViewModel()
+    public let appUpdaterViewModel = AppUpdaterViewModel()
     public let appPermissionsViewModel = AppPermissionsViewModel()
     public let privacyViewModel = PrivacyViewModel()
     public let backgroundItemsViewModel: BackgroundItemsViewModel
@@ -141,6 +145,8 @@ public final class AppState {
             return uninstallerViewModel.phase != .loading && uninstallerViewModel.phase != .uninstalling
         case .trashBins:
             return !trashBinsViewModel.isBusy
+        case .appUpdater:
+            return !appUpdaterViewModel.isBusy && settings.checkAppUpdatesOnline
         case .loginItems:
             return !loginItemsViewModel.isBusy
         case .backgroundItems:
@@ -167,6 +173,8 @@ public final class AppState {
             return uninstallerViewModel.phase == .ready && !uninstallerViewModel.selectedApps.isEmpty
         case .trashBins:
             return !trashBinsViewModel.isBusy && !trashBinsViewModel.selectedItems.isEmpty
+        case .appUpdater:
+            return false
         case .loginItems:
             return !loginItemsViewModel.isBusy && !loginItemsViewModel.selectedItems.isEmpty
         case .backgroundItems:
@@ -190,6 +198,7 @@ public final class AppState {
         case .cleanup: return String(localized: "Clean Selected")
         case .trashBins: return String(localized: "Empty Selected")
         case .uninstaller: return String(localized: "Uninstall Selected")
+        case .appUpdater: return String(localized: "Remove Selected")
         case .loginItems, .backgroundItems, .privacy, .malware: return String(localized: "Remove Selected")
         case .appPermissions: return String(localized: "Reset Selected")
         case .maintenance: return String(localized: "Run Selected")
@@ -290,6 +299,8 @@ public final class AppState {
             pendingUninstallerRefresh = true
         case .trashBins:
             trashBinsViewModel.scan(appState: self)
+        case .appUpdater:
+            appUpdaterViewModel.check()
         case .loginItems:
             loginItemsViewModel.refresh()
         case .backgroundItems:
@@ -316,6 +327,8 @@ public final class AppState {
             pendingCleanOrUninstallTrigger = true
         case .trashBins:
             trashBinsViewModel.requestEmptyConfirmation()
+        case .appUpdater:
+            break
         case .loginItems:
             loginItemsViewModel.requestRemoveConfirmation()
         case .backgroundItems:

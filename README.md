@@ -1,19 +1,20 @@
 # Mac Cleaner
 
-A minimal, offline macOS 26 (Tahoe) system cleaner and app uninstaller built with Swift 6, SwiftUI Liquid Glass, ServiceManagement, and XPC.
+An offline macOS 26 (Tahoe) system cleaner, app manager, and maintenance tool built with Swift 6, SwiftUI Liquid Glass, ServiceManagement, and XPC. The only feature that uses the network, App Updater, is off until you turn it on.
 
 Sections:
 
 1. **Cleanup**: Scan and remove user and system caches, logs, developer/Xcode artifacts, Mail downloads, old installers, and Trash.
 2. **Uninstaller**: Discover installed third-party and Mac App Store applications, inspect their associated leftover files with confidence scoring, and move selected apps and leftovers safely to the Trash.
-3. **Trash Bins**: Show your Trash and the Trash of each mounted drive with item counts and sizes, and permanently delete all of a bin or only the items you pick.
-4. **Login Items**: List the apps that open at login (System Settings → Login Items → Open at Login) and remove them from that list. Apps are not deleted.
-5. **Background Items**: List third-party launch agents and daemons grouped by app, turn them off or on, and move their launch files to the Trash. Items whose program no longer exists are flagged as broken.
-6. **App Permissions**: List what third-party apps were allowed or denied in Privacy & Security (Camera, Microphone, Screen Recording, Accessibility, Full Disk Access, Automation, folders, and more), and reset selected permissions so the app has to ask again.
-7. **Malware Finder**: Offline scan of launch agents and daemons, login items, apps, Downloads, root helper tools, authorization plug-ins, legacy StartupItems, and cron jobs, using Apple's on-disk XProtect signatures, a built-in list of known adware and unwanted programs, and code-signing checks. Flagged items move to the Trash. It does not replace a full antivirus.
-8. **Privacy**: Remove browsing history, cookies, and form history of Safari, Chrome, Edge, Brave, Arc, Vivaldi, Opera, Chromium, and Firefox, plus macOS recent items and download history. Bookmarks and saved passwords are never touched.
-9. **Maintenance**: Run fixed system tasks: flush the DNS cache, free up RAM (`purge`), rebuild Launch Services, reset Quick Look and font caches, thin local Time Machine snapshots, verify the startup disk, and reindex Spotlight.
-10. **Performance**: Live memory (used, app, wired, compressed, cached, swap, pressure), CPU load, and uptime, with the heaviest processes by CPU or memory and Quit / Force Quit for your own apps and processes.
+3. **App Updater**: Find newer versions of your apps from their developers' Sparkle feeds, the Mac App Store, and Homebrew casks. Off until **Settings → Network → Check for app updates online** is turned on.
+4. **Trash Bins**: Show your Trash and the Trash of each mounted drive with item counts and sizes, and permanently delete all of a bin or only the items you pick.
+5. **Login Items**: List the apps that open at login (System Settings → Login Items → Open at Login) and remove them from that list. Apps are not deleted.
+6. **Background Items**: List third-party launch agents and daemons grouped by app, turn them off or on, and move their launch files to the Trash. Items whose program no longer exists are flagged as broken.
+7. **App Permissions**: List what third-party apps were allowed or denied in Privacy & Security (Camera, Microphone, Screen Recording, Accessibility, Full Disk Access, Automation, folders, and more), and reset selected permissions so the app has to ask again.
+8. **Malware Finder**: Offline scan of launch agents and daemons, login items, apps, Downloads, root helper tools, authorization plug-ins, legacy StartupItems, and cron jobs, using Apple's on-disk XProtect signatures, a built-in list of known adware and unwanted programs, and code-signing checks. Flagged items move to the Trash. It does not replace a full antivirus.
+9. **Privacy**: Remove browsing history, cookies, and form history of Safari, Chrome, Edge, Brave, Arc, Vivaldi, Opera, Chromium, and Firefox, plus macOS recent items and download history. Bookmarks and saved passwords are never touched.
+10. **Maintenance**: Run fixed system tasks: flush the DNS cache, free up RAM (`purge`), rebuild Launch Services, reset Quick Look and font caches, thin local Time Machine snapshots, verify the startup disk, and reindex Spotlight.
+11. **Performance**: Live memory (used, app, wired, compressed, cached, swap, pressure), CPU load, and uptime, with the heaviest processes by CPU or memory and Quit / Force Quit for your own apps and processes.
 
 ## Requirements
 
@@ -158,6 +159,14 @@ Trash Bins lists `~/.Trash` and `/Volumes/<drive>/.Trashes/<uid>` for every writ
 - **Heuristics:** launch jobs that use an Apple name but run non-Apple code, run scripts (`sh -c`, `osascript`, `curl`), run programs from hidden or temporary folders, or run programs that are unsigned, ad-hoc signed, or signed by an unknown certificate; broken signatures; root helpers without a Developer ID; authorization plug-ins; StartupItems; cron jobs. Homebrew, MacPorts, Nix, and common developer folders (`~/.local`, `~/.nvm`, `~/.cargo`, and others) are rated low risk.
 - **Speed:** resources are never hashed, and main executables over 64 MB are checked for certificate and structure only; macOS hashes them itself at launch.
 - **Removing:** launch jobs are booted out and their plists, apps, and files go to the Trash (root-owned items with one administrator authorization), so a false positive can be put back. Findings can be ignored; cron jobs and authorization plug-ins are reported for removal by hand.
+
+## App Updater
+
+- **Opt-in network.** Nothing is contacted until **Check for app updates online** is on (Settings → Network, or the button in the section). Requests use an ephemeral session (no cookies or cache) with a generic `MacCleaner-UpdateCheck/1.0` user agent.
+- **Sparkle:** reads each app's `SUFeedURL` (https only), skips channel (beta) items and items whose `sparkle:minimumSystemVersion` is newer than this macOS, and compares `sparkle:version` with `CFBundleVersion` the way Sparkle does. **Open App** launches the app so its own updater installs the signed update; Mac Cleaner never installs updates itself.
+- **App Store:** looks each App Store app up by bundle ID at `itunes.apple.com/lookup` for this Mac's region, then the US store, and opens the app's App Store page.
+- **Homebrew:** runs `brew outdated --cask --greedy` and `brew info --cask --installed` with `HOMEBREW_NO_AUTO_UPDATE=1`, maps casks to apps by bundle name, ignores pinned casks, and trusts the app's own version when it updated itself past Homebrew's record. **Copy Command** copies `brew upgrade --cask <token>`.
+- Apps with none of these sources are counted as unchecked.
 
 ## Maintenance & Performance
 

@@ -28,6 +28,8 @@ struct MainSplitView: View {
                     UninstallerView(appState: appState)
                 case .trashBins:
                     TrashBinsView(appState: appState)
+                case .appUpdater:
+                    AppUpdaterView(appState: appState)
                 case .loginItems:
                     LoginItemsView(appState: appState)
                 case .backgroundItems:

@@ -32,6 +32,22 @@ struct SettingsView: View {
                 )
             }
 
+            Section {
+                Toggle(
+                    String(localized: "Check for app updates online"),
+                    isOn: Binding(
+                        get: { appState.settings.checkAppUpdatesOnline },
+                        set: { appState.settings.checkAppUpdatesOnline = $0 }
+                    )
+                )
+            } header: {
+                Text(String(localized: "Network"))
+            } footer: {
+                Text(String(localized: "Only App Updater uses the network, and only when you check. It contacts each app's own update feed, Apple's App Store lookup, and Homebrew. Everything else in Mac Cleaner works offline."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section(String(localized: "Cleanup Rules")) {
                 Toggle(
                     String(localized: "Skip caches of running apps"),
