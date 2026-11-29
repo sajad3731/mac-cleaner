@@ -19,7 +19,21 @@ Sections:
 ## Requirements
 
 - macOS 26 (Tahoe) or later (Universal: Apple silicon `arm64` and Intel `x86_64`)
-- Xcode 26+ (for `xcodebuild`) or Swift 6.3+ Command Line Tools
+- Xcode 26+ (for `xcodebuild`) or Swift 6.3+ Command Line Tools (only to build from source)
+
+## Install
+
+1. Download `Mac Cleaner-<version>.dmg` from the [latest release](https://github.com/sajad3731/mac-cleaner/releases/latest).
+2. Open the DMG and drag **Mac Cleaner** into **Applications**.
+3. The release build is not notarized yet, so macOS blocks the first launch. Right-click the app, choose **Open**, then confirm. Or remove the quarantine flag once:
+
+   ```bash
+   xattr -dr com.apple.quarantine "/Applications/Mac Cleaner.app"
+   ```
+
+4. Optional: approve the privileged helper and grant Full Disk Access for system-wide cleanup. See [Installing & Approving the Privileged Helper](#installing--approving-the-privileged-helper) and [Granting Full Disk Access](#granting-full-disk-access).
+
+To build from source instead, see [Building & Testing](#building--testing).
 
 ## Building & Testing
 
