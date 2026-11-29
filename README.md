@@ -1,5 +1,7 @@
 # Mac Cleaner
 
+[![CI](https://github.com/sajad3731/mac-cleaner/actions/workflows/ci.yml/badge.svg)](https://github.com/sajad3731/mac-cleaner/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Release](https://img.shields.io/github/v/release/sajad3731/mac-cleaner)](https://github.com/sajad3731/mac-cleaner/releases/latest)
+
 An offline macOS 26 (Tahoe) system cleaner, app manager, and maintenance tool built with Swift 6, SwiftUI Liquid Glass, ServiceManagement, and XPC. The only feature that uses the network, App Updater, is off until you turn it on.
 
 Sections:
@@ -208,3 +210,7 @@ Every action in every section (deleted, trashed, turned off or on, skipped with 
 - `⌘⌫`: Clean, Empty, Uninstall, Remove, or Reset selection (asks for confirmation first)
 - `⌘F`: Search installed applications (Uninstaller)
 - `⌘,`: Open Settings
+
+## Contributing & License
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Released under the [MIT License](LICENSE).

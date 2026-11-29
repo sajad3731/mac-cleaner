@@ -1,0 +1,16 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test core package
+        run: ./Scripts/run-tests.sh
+      - name: Build universal app
+        run: ./Scripts/build-app.sh release universal
