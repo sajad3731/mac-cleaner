@@ -53,6 +53,7 @@ trap cleanup EXIT
 
 ditto "${APP_BUNDLE}" "${STAGING_DIR}/Mac Cleaner.app"
 ln -s /Applications "${STAGING_DIR}/Applications"
+cp "${ROOT_DIR}/LICENSE" "${STAGING_DIR}/LICENSE"
 
 echo "==> Creating compressed DMG at ${DMG_PATH}..."
 hdiutil create \
