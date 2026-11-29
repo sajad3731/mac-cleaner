@@ -46,10 +46,13 @@ public enum ProcessRunner {
         let group = DispatchGroup()
         if let stderrPipe {
             group.enter()
-            DispatchQueue.global(qos: .utility).async {
+            // A dedicated thread, not the shared global queue: callers block on `group.wait()`, and many
+            // concurrent callers can exhaust the global pool so this reader never runs and the tool stalls.
+            let reader = Thread {
                 stderrBox.data = stderrPipe.fileHandleForReading.readDataToEndOfFile()
                 group.leave()
             }
+            reader.start()
         }
         let stdoutData = stdoutPipe?.fileHandleForReading.readDataToEndOfFile() ?? Data()
         group.wait()
