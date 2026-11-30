@@ -307,7 +307,7 @@ public actor PermissionResetService {
                 await logger.log(action: "RESET_PERMISSION", path: path)
                 done.append(grant.id)
             } else {
-                let reason = result.message.isEmpty ? "tccutil exit \(result.status)" : result.message
+                let reason = Self.friendlyReason(result.message, status: result.status)
                 await logger.log(action: "FAILED", path: path, reason: reason)
                 failures.append(StartupActionFailure(name: grant.client, path: path, reason: reason))
             }
@@ -333,7 +333,7 @@ public actor PermissionResetService {
                         done.append(job.grant.id)
                     } else {
                         await logger.log(action: "FAILED", path: path, reason: "tccutil failed")
-                        failures.append(StartupActionFailure(name: job.grant.client, path: path, reason: "tccutil could not reset it."))
+                        failures.append(StartupActionFailure(name: job.grant.client, path: path, reason: Self.staleAppReason))
                     }
                 }
             } catch {
@@ -349,6 +349,14 @@ public actor PermissionResetService {
 
         try await logger.logSummary("Reset \(done.count) permission(s), \(failures.count) failed")
         return StartupRemovalReport(removedIDs: done, failures: failures, logFileURL: logger.logFileURL)
+    }
+
+    static let staleAppReason = "The app is no longer installed, so macOS cannot reset this entry. Remove it in System Settings → Privacy & Security."
+
+    /// tccutil looks the bundle ID up in Launch Services; a removed app is "No such bundle identifier" (-10814).
+    static func friendlyReason(_ message: String, status: Int32) -> String {
+        if message.localizedCaseInsensitiveContains("No such bundle identifier") { return staleAppReason }
+        return message.isEmpty ? "tccutil exit \(status)" : message
     }
 
     static func isValidBundleID(_ value: String) -> Bool {

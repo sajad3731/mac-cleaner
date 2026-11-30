@@ -106,6 +106,11 @@ public final class PrivacyViewModel {
         let targets = selectedItems
         guard !targets.isEmpty else { return }
         isConfirmationPresented = false
+        // Safari data is protected: without Full Disk Access every delete fails with "Operation not permitted".
+        if !isDryRun, targets.contains(where: { $0.sourceID == "safari" }), !PermissionsService.hasFullDiskAccess() {
+            alertMessage = String(localized: "Cleaning Safari data needs Full Disk Access. Grant it to Mac Cleaner in System Settings → Privacy & Security → Full Disk Access, then reopen the app.")
+            return
+        }
         phase = .cleaning
         let currentSources = sources
         let running = Self.runningBundleIDs()

@@ -287,8 +287,12 @@ public actor PrivacyCleaner {
                         // A journal file that vanished on its own is not a failure.
                         if result.reason == "Item no longer exists." { continue }
                         itemFailed = true
-                        await logger.log(action: "SKIPPED", path: result.path, reason: result.reason)
-                        skipped.append(CleanupSkippedItem(path: result.path, reason: result.reason ?? "Skipped"))
+                        var reason = result.reason ?? "Skipped"
+                        if item.needsFullDiskAccess || reason.localizedCaseInsensitiveContains("not permitted") {
+                            reason = "Needs Full Disk Access. Grant it to Mac Cleaner in System Settings → Privacy & Security."
+                        }
+                        await logger.log(action: "SKIPPED", path: result.path, reason: reason)
+                        skipped.append(CleanupSkippedItem(path: result.path, reason: reason))
                     }
                 }
             }
