@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.1]
+
+- App Permissions: entries of apps that are no longer installed now say so, instead of showing a raw `tccutil` error.
+- Privacy: cleaning Safari data checks for Full Disk Access first and explains the failure when it is missing.
+
 ## [1.0.0]
 
 First public release.
