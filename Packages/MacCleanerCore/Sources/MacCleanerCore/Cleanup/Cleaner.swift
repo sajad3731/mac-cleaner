@@ -40,6 +40,12 @@ public actor Cleaner {
         for item in items where item.isSelected {
             try Task.checkCancellation()
 
+            if let reason = Self.reasonToKeep(item, environment: environment) {
+                await logger.log(action: "SKIPPED", path: item.path, reason: reason)
+                skippedItems.append(CleanupSkippedItem(path: item.path, reason: reason))
+                continue
+            }
+
             switch item.action {
             case .simctlDeleteUnavailable:
                 if dryRun {
@@ -182,5 +188,27 @@ public actor Cleaner {
             logFileURL: logger.logFileURL,
             isDryRun: dryRun
         )
+    }
+
+    /// Scan results can stay on screen for hours. Applies the exclusions and the running-app rule
+    /// again with the state at cleaning time.
+    private static func reasonToKeep(_ item: CleanupItem, environment: CleanupEnvironment) -> String? {
+        let settings = environment.settings
+        if settings.exclusions.contains(where: { $0.excludes(path: item.path, bundleID: item.bundleIdentifier) }) {
+            return "Excluded in Settings."
+        }
+        guard settings.skipRunningAppCaches else { return nil }
+        switch item.categoryID {
+        case .userCaches, .userLogs, .temporaryCaches:
+            let url = URL(filePath: item.path)
+            let name = url.lastPathComponent
+            // Crash reports are finished files; the scanner lists them for running apps too.
+            guard url.deletingLastPathComponent().lastPathComponent != "DiagnosticReports" else { return nil }
+            return environment.runningApps.matches(name: name, bundleIdentifier: name)
+                ? "The app using this is running."
+                : nil
+        default:
+            return nil
+        }
     }
 }

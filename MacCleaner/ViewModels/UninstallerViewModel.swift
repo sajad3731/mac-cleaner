@@ -224,27 +224,38 @@ public final class UninstallerViewModel {
     }
 
     public func handleDroppedAppURLs(_ urls: [URL]) {
-        guard !urls.isEmpty else { return }
-        for url in urls {
-            guard url.pathExtension.lowercased() == "app" else { continue }
-            guard let inspected = inventory.inspectApplication(at: url) else {
-                infoAlertMessage = String(
-                    localized: "\(url.lastPathComponent) cannot be uninstalled because it is a protected Apple system application or Mac Cleaner itself."
-                )
-                continue
+        let appURLs = urls.filter { $0.pathExtension.lowercased() == "app" }
+        guard !appURLs.isEmpty else { return }
+        let inventory = inventory
+        Task { [weak self] in
+            for url in appURLs {
+                // Measures the whole bundle, which takes seconds for large apps: keep it off the main thread.
+                let inspected = await Task.detached(priority: .userInitiated) {
+                    inventory.inspectApplication(at: url)
+                }.value
+                self?.addDroppedApp(inspected, url: url)
             }
-            if !apps.contains(where: { $0.id == inspected.id }) {
-                apps.append(inspected)
-                apps.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            }
-            selectedAppIDs.insert(inspected.id)
-            computeLeftovers(for: inspected)
-            switch phase {
-            case .idle, .completed:
-                phase = .ready
-            case .loading, .ready, .uninstalling:
-                break
-            }
+        }
+    }
+
+    private func addDroppedApp(_ inspected: InstalledApp?, url: URL) {
+        guard let inspected else {
+            infoAlertMessage = String(
+                localized: "\(url.lastPathComponent) cannot be uninstalled because it is a protected Apple system application or Mac Cleaner itself."
+            )
+            return
+        }
+        if !apps.contains(where: { $0.id == inspected.id }) {
+            apps.append(inspected)
+            apps.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }
+        selectedAppIDs.insert(inspected.id)
+        computeLeftovers(for: inspected)
+        switch phase {
+        case .idle, .completed:
+            phase = .ready
+        case .loading, .ready, .uninstalling:
+            break
         }
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import MacCleanerShared
 import Observation
 
 public struct ExclusionEntry: Codable, Hashable, Identifiable, Sendable {
@@ -15,6 +16,33 @@ public struct ExclusionEntry: Codable, Hashable, Identifiable, Sendable {
         self.id = id
         self.kind = kind
         self.value = value
+    }
+
+    /// Whether this entry keeps the item at `path` from being cleaned. A path entry covers the
+    /// excluded path, everything inside it, and any folder that contains it: cleaning such a
+    /// folder as a whole would delete the excluded path too.
+    public func excludes(path: String, bundleID: String?) -> Bool {
+        switch kind {
+        case .path:
+            let item = Self.comparablePath(path)
+            let excluded = Self.comparablePath(value)
+            return item == excluded || item.hasPrefix(excluded + "/") || excluded.hasPrefix(item + "/")
+        case .bundleID:
+            let target = value.lowercased()
+            if bundleID?.lowercased() == target { return true }
+            let filename = (PathPolicy.cleanLexicalPath(path) as NSString).lastPathComponent.lowercased()
+            return filename == target || filename.hasPrefix(target + ".")
+        }
+    }
+
+    /// Lowercased (APFS ignores case by default), and without the `/private` prefix that
+    /// `standardizingPath` drops from paths such as `/private/var/log`.
+    private static func comparablePath(_ path: String) -> String {
+        let clean = PathPolicy.cleanLexicalPath(path).lowercased()
+        for alias in ["/var", "/tmp", "/etc"] where clean == "/private" + alias || clean.hasPrefix("/private\(alias)/") {
+            return String(clean.dropFirst("/private".count))
+        }
+        return clean
     }
 }
 

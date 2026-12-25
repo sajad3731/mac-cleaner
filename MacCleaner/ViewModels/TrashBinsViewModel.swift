@@ -139,7 +139,8 @@ public final class TrashBinsViewModel {
     private static func environment(appState: AppState) -> CleanupEnvironment {
         CleanupEnvironment(
             settings: appState.settings.snapshot,
-            runningApps: RunningAppSnapshot.current(),
+            // Trash rules never look at running apps; listing every process here would only cost time.
+            runningApps: RunningAppSnapshot(),
             hasFullDiskAccess: appState.hasFullDiskAccess,
             helperStatus: appState.helperStatus
         )

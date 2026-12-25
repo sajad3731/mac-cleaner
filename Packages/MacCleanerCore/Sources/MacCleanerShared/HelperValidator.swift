@@ -210,7 +210,7 @@ public struct HelperOperationValidator: Sendable {
         do {
             try FileManager.default.moveItem(atPath: validSource, toPath: destinationPath)
             if chownEnabled {
-                recursivelyLchown(atPath: destinationPath, uid: targetUID, gid: targetGID)
+                SafeFileOps.changeOwner(atPath: destinationPath, uid: targetUID, gid: targetGID)
             }
             return [
                 HelperOperationItemResult(
@@ -323,23 +323,5 @@ public struct HelperOperationValidator: Sendable {
         let fallbackSuffix = UUID().uuidString.prefix(8)
         let fallbackName = ext.isEmpty ? "\(baseName)-\(fallbackSuffix)" : "\(baseName)-\(fallbackSuffix).\(ext)"
         return "\(trashDir)/\(fallbackName)"
-    }
-
-    private func recursivelyLchown(atPath rootPath: String, uid: uid_t, gid: gid_t) {
-        rootPath.withCString { cPath in
-            var argv: [UnsafeMutablePointer<CChar>?] = [strdup(cPath), nil]
-            defer { free(argv[0]) }
-            guard let fts = fts_open(&argv, FTS_PHYSICAL | FTS_NOCHDIR, nil) else {
-                lchown(rootPath, uid, gid)
-                return
-            }
-            defer { fts_close(fts) }
-            while let entry = fts_read(fts) {
-                if entry.pointee.fts_info == FTS_DP { continue }
-                if let pathPtr = entry.pointee.fts_path {
-                    lchown(pathPtr, uid, gid)
-                }
-            }
-        }
     }
 }

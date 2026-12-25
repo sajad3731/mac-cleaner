@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "claude/**"]
   pull_request:
 
 jobs:
@@ -15,3 +15,12 @@ jobs:
         run: ./Scripts/run-tests.sh
       - name: Build universal app
         run: ./Scripts/build-app.sh release universal
+      - name: Launch the installed app
+        run: ./Scripts/smoke-test.sh "build/Mac Cleaner.app"
+      - name: Package DMG
+        run: ./Scripts/package-dmg.sh --skip-build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mac-Cleaner-dmg
+          path: build/*.dmg
+          if-no-files-found: error

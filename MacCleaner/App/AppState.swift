@@ -237,6 +237,14 @@ public final class AppState {
         launchAtLoginEnabled = PermissionsService.isLaunchAtLoginEnabled()
     }
 
+    /// Keeps the menu bar's "last scan" figure in step with what a cleanup removed.
+    public func subtractCleanedBytes(_ bytes: Int64) {
+        guard let date = lastScanDate, let junk = lastScanJunkBytes else { return }
+        let remaining = max(0, junk - bytes)
+        lastScanJunkBytes = remaining
+        settings.saveLastScanStats(date: date, bytes: remaining)
+    }
+
     public func applyDockIconPolicy() {
         let policy: NSApplication.ActivationPolicy = settings.showDockIcon ? .regular : .accessory
         if NSApp?.activationPolicy() != policy {

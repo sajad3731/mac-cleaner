@@ -199,6 +199,16 @@ public enum SafeFileOps {
 
         let mode = st.st_mode & S_IFMT
 
+        // The item is itself a mounted volume (a disk image or network share attached here).
+        var parentStat = stat()
+        if mode == S_IFDIR,
+           stat((cleanPath as NSString).deletingLastPathComponent, &parentStat) == 0,
+           parentStat.st_dev != st.st_dev {
+            return [
+                HelperOperationItemResult(path: cleanPath, status: .skipped, bytesAffected: 0, reason: mountedVolumeReason)
+            ]
+        }
+
         if dryRun {
             let estimatedBytes = (try? allocatedSize(atPath: cleanPath)) ?? 0
             return [
@@ -275,6 +285,7 @@ public enum SafeFileOps {
         clearDirectoryContents(
             dirFD: dirFD,
             dirPath: cleanPath,
+            device: st.st_dev,
             freedBytes: &freedBytes,
             skipped: &skippedChildren
         )
@@ -328,27 +339,60 @@ public enum SafeFileOps {
         return results
     }
 
-    private static func clearDirectoryContents(
-        dirFD: Int32,
-        dirPath: String,
-        freedBytes: inout Int64,
-        skipped: inout [HelperOperationItemResult]
-    ) {
-        let dupFD = dup(dirFD)
-        guard dupFD >= 0, let dirStream = fdopendir(dupFD) else {
-            if dupFD >= 0 { close(dupFD) }
-            skipped.append(
-                HelperOperationItemResult(
-                    path: dirPath,
-                    status: .skipped,
-                    bytesAffected: 0,
-                    reason: String(cString: strerror(errno))
-                )
-            )
+    /// Gives an item and everything inside it to `uid`/`gid`, as root, in a folder that user controls.
+    ///
+    /// Works on open directories and never follows a symlink, so a folder swapped for a link halfway
+    /// cannot redirect it. Children come before their folder: a root-owned folder stays closed to the
+    /// user until its content is done. Files with more than one hard link keep their owner, because
+    /// the other name can be a system file.
+    public static func changeOwner(atPath path: String, uid: uid_t, gid: gid_t) {
+        let fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else {
+            // A symlink (or something unreadable): only the item itself can change hands.
+            var st = stat()
+            if lstat(path, &st) == 0, (st.st_mode & S_IFMT) == S_IFLNK {
+                lchown(path, uid, gid)
+            }
             return
         }
-        // Read every name first, then delete. Unlinking entries while readdir() walks the same
-        // stream is unspecified by POSIX and skips entries on some file systems (SMB, large APFS folders).
+        defer { close(fd) }
+        var st = stat()
+        guard fstat(fd, &st) == 0 else { return }
+        if (st.st_mode & S_IFMT) == S_IFDIR {
+            changeOwnerOfContents(dirFD: fd, device: st.st_dev, uid: uid, gid: gid)
+        } else if st.st_nlink > 1 {
+            return
+        }
+        fchown(fd, uid, gid)
+    }
+
+    private static func changeOwnerOfContents(dirFD: Int32, device: dev_t, uid: uid_t, gid: gid_t) {
+        for name in entryNames(dirFD: dirFD) ?? [] {
+            var st = stat()
+            guard fstatat(dirFD, name, &st, AT_SYMLINK_NOFOLLOW) == 0, st.st_dev == device else { continue }
+            if (st.st_mode & S_IFMT) == S_IFDIR {
+                let subFD = openat(dirFD, name, O_RDONLY | O_NOFOLLOW | O_DIRECTORY)
+                guard subFD >= 0 else { continue }
+                changeOwnerOfContents(dirFD: subFD, device: device, uid: uid, gid: gid)
+                fchown(subFD, uid, gid)
+                close(subFD)
+            } else if st.st_nlink <= 1 {
+                fchownat(dirFD, name, uid, gid, AT_SYMLINK_NOFOLLOW)
+            }
+        }
+    }
+
+    /// Names in an open directory, without `.` and `..`. Nil (with `errno` set) when it cannot be read.
+    private static func entryNames(dirFD: Int32) -> [String]? {
+        let dupFD = dup(dirFD)
+        guard dupFD >= 0 else { return nil }
+        guard let dirStream = fdopendir(dupFD) else {
+            let code = errno
+            close(dupFD)
+            errno = code
+            return nil
+        }
+        defer { closedir(dirStream) }
         var names: [String] = []
         while let entryPtr = readdir(dirStream) {
             let name = withUnsafePointer(to: entryPtr.pointee.d_name) {
@@ -360,7 +404,32 @@ public enum SafeFileOps {
                 names.append(name)
             }
         }
-        closedir(dirStream)
+        return names
+    }
+
+    static let mountedVolumeReason = "Another volume is mounted here."
+
+    /// Deletes everything below `dirFD` that is on `device`; never descends into a mounted volume.
+    private static func clearDirectoryContents(
+        dirFD: Int32,
+        dirPath: String,
+        device: dev_t,
+        freedBytes: inout Int64,
+        skipped: inout [HelperOperationItemResult]
+    ) {
+        // Read every name first, then delete. Unlinking entries while readdir() walks the same
+        // stream is unspecified by POSIX and skips entries on some file systems (SMB, large APFS folders).
+        guard let names = entryNames(dirFD: dirFD) else {
+            skipped.append(
+                HelperOperationItemResult(
+                    path: dirPath,
+                    status: .skipped,
+                    bytesAffected: 0,
+                    reason: String(cString: strerror(errno))
+                )
+            )
+            return
+        }
 
         for name in names {
             let childPath = "\(dirPath)/\(name)"
@@ -379,6 +448,17 @@ public enum SafeFileOps {
 
             let childMode = childStat.st_mode & S_IFMT
             if childMode == S_IFDIR {
+                guard childStat.st_dev == device else {
+                    skipped.append(
+                        HelperOperationItemResult(
+                            path: childPath,
+                            status: .skipped,
+                            bytesAffected: 0,
+                            reason: mountedVolumeReason
+                        )
+                    )
+                    continue
+                }
                 let subFD = openat(dirFD, name, O_RDONLY | O_NOFOLLOW | O_DIRECTORY)
                 if subFD < 0 {
                     skipped.append(
@@ -394,6 +474,7 @@ public enum SafeFileOps {
                 clearDirectoryContents(
                     dirFD: subFD,
                     dirPath: childPath,
+                    device: device,
                     freedBytes: &freedBytes,
                     skipped: &skipped
                 )
