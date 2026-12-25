@@ -122,6 +122,11 @@ public struct LeftoverFinder: Sendable {
         ).filter { !$0.isEmpty }
 
         if let bundleID = app.bundleIdentifier, !bundleID.isEmpty {
+            let siblingIDs = Self.moreSpecificBundleIDs(than: bundleID, in: otherInstalledApps)
+            func isClaimed(_ name: String) -> Bool {
+                siblingIDs.contains { matchesFullIdentifierToken(name.lowercased(), identifier: $0) }
+            }
+
             // 1. Exact Bundle ID paths (High confidence)
             let highExactPaths: [(LeftoverCategory, LeftoverKind, String)] = [
                 (.applicationSupport, .userApplicationSupport, "\(userLib)/Application Support/\(bundleID)"),
@@ -154,7 +159,7 @@ public struct LeftoverFinder: Sendable {
             let byHostDir = "\(userLib)/Preferences/ByHost"
             for child in listDirectChildren(of: byHostDir) {
                 let filename = child.lastPathComponent
-                if filename.hasPrefix("\(bundleID).") && filename.hasSuffix(".plist") {
+                if filename.hasPrefix("\(bundleID).") && filename.hasSuffix(".plist") && !isClaimed(filename) {
                     if let item = makeFileLeftover(
                         appID: app.id,
                         category: .preferencesAndState,
@@ -174,7 +179,7 @@ public struct LeftoverFinder: Sendable {
             let containersDir = "\(userLib)/Containers"
             for child in listDirectChildren(of: containersDir) {
                 let filename = child.lastPathComponent
-                if filename == bundleID || filename.hasPrefix("\(bundleID).") {
+                if (filename == bundleID || filename.hasPrefix("\(bundleID).")) && !isClaimed(filename) {
                     if let item = makeFileLeftover(
                         appID: app.id,
                         category: .containers,
@@ -194,7 +199,7 @@ public struct LeftoverFinder: Sendable {
             let scriptsDir = "\(userLib)/Application Scripts"
             for child in listDirectChildren(of: scriptsDir) {
                 let filename = child.lastPathComponent
-                if filename == bundleID || filename.hasPrefix("\(bundleID).") {
+                if (filename == bundleID || filename.hasPrefix("\(bundleID).")) && !isClaimed(filename) {
                     if let item = makeFileLeftover(
                         appID: app.id,
                         category: .containers,
@@ -215,7 +220,7 @@ public struct LeftoverFinder: Sendable {
             let groupID = "group.\(bundleID)"
             for child in listDirectChildren(of: groupDir) {
                 let filename = child.lastPathComponent
-                if filename == groupID || filename.hasPrefix("\(groupID).") {
+                if (filename == groupID || filename.hasPrefix("\(groupID).")) && !isClaimed(filename) {
                     if let item = makeFileLeftover(
                         appID: app.id,
                         category: .containers,
@@ -237,7 +242,8 @@ public struct LeftoverFinder: Sendable {
                 for child in listDirectChildren(of: directory) {
                     let filename = child.lastPathComponent
                     guard let (team, suffix) = Self.splitTeamPrefixedName(filename),
-                          suffix == bundleID || suffix.hasPrefix("\(bundleID).") else { continue }
+                          suffix == bundleID || suffix.hasPrefix("\(bundleID)."),
+                          !isClaimed(filename) else { continue }
                     teamsFromNames.insert(team)
                     guard !otherInstalledApps.contains(where: { $0.applicationGroups.contains(filename) }) else { continue }
                     if let item = makeFileLeftover(
@@ -259,7 +265,7 @@ public struct LeftoverFinder: Sendable {
             let userAgentsDir = "\(userLib)/LaunchAgents"
             for child in listDirectChildren(of: userAgentsDir) {
                 let filename = child.lastPathComponent
-                if filename.hasSuffix(".plist") && matchesFullIdentifierToken(filename, identifier: bundleID) {
+                if filename.hasSuffix(".plist") && matchesFullIdentifierToken(filename, identifier: bundleID) && !isClaimed(filename) {
                     if let item = makeFileLeftover(
                         appID: app.id,
                         category: .launchItems,
@@ -278,7 +284,7 @@ public struct LeftoverFinder: Sendable {
             // 5. Root-level LaunchAgents, LaunchDaemons, PrivilegedHelperTools, Application Support (requires helper)
             for child in listDirectChildren(of: "\(systemLibraryDirectory)/LaunchAgents") {
                 let filename = child.lastPathComponent
-                if filename.hasSuffix(".plist") && matchesFullIdentifierToken(filename, identifier: bundleID) {
+                if filename.hasSuffix(".plist") && matchesFullIdentifierToken(filename, identifier: bundleID) && !isClaimed(filename) {
                     if let item = makeFileLeftover(
                         appID: app.id,
                         category: .launchItems,
@@ -296,7 +302,7 @@ public struct LeftoverFinder: Sendable {
 
             for child in listDirectChildren(of: "\(systemLibraryDirectory)/LaunchDaemons") {
                 let filename = child.lastPathComponent
-                if filename.hasSuffix(".plist") && matchesFullIdentifierToken(filename, identifier: bundleID) {
+                if filename.hasSuffix(".plist") && matchesFullIdentifierToken(filename, identifier: bundleID) && !isClaimed(filename) {
                     if let item = makeFileLeftover(
                         appID: app.id,
                         category: .launchItems,
@@ -314,7 +320,7 @@ public struct LeftoverFinder: Sendable {
 
             for child in listDirectChildren(of: "\(systemLibraryDirectory)/PrivilegedHelperTools") {
                 let filename = child.lastPathComponent
-                if filename == bundleID || filename.hasPrefix("\(bundleID).") {
+                if (filename == bundleID || filename.hasPrefix("\(bundleID).")) && !isClaimed(filename) {
                     if let item = makeFileLeftover(
                         appID: app.id,
                         category: .launchItems,
@@ -345,7 +351,7 @@ public struct LeftoverFinder: Sendable {
 
             // 6. Package receipts matching bundle ID prefix
             for pkgID in packageReceiptProvider.allPackageIDs() {
-                if pkgID == bundleID || pkgID.hasPrefix("\(bundleID).") {
+                if (pkgID == bundleID || pkgID.hasPrefix("\(bundleID).")) && !isClaimed(pkgID) {
                     appendIfUnique(
                         LeftoverItem(
                             appID: app.id,
@@ -526,6 +532,13 @@ public struct LeftoverFinder: Sendable {
             return nil
         }
         return (String(team), String(suffix))
+    }
+
+    /// Bundle IDs (lowercased) of other installed apps that extend this one: `com.google.Chrome.canary`
+    /// for `com.google.Chrome`. Their files match this app's `<bundleID>.*` patterns but are not its leftovers.
+    static func moreSpecificBundleIDs(than bundleID: String, in otherApps: [InstalledApp]) -> [String] {
+        let prefix = bundleID.lowercased() + "."
+        return otherApps.compactMap { $0.bundleIdentifier?.lowercased() }.filter { $0.hasPrefix(prefix) }
     }
 
     func matchesFullIdentifierToken(_ filename: String, identifier: String) -> Bool {

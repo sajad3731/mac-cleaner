@@ -39,13 +39,16 @@ public struct RunningAppSnapshot: Sendable {
         // Also inspect active user-owned processes so background/CLI helpers and
         // non-LSUIElement app binaries are detected accurately.
         let currentUID = getuid()
-        for execPath in runningProcessPaths(uid: currentUID) {
-            let execURL = URL(filePath: execPath)
+        var seenBundles = Set<URL>()
+        for process in ProcessInspector.allProcesses() where process.uid == currentUID {
+            let execURL = URL(filePath: process.executablePath)
             let base = execURL.deletingPathExtension().lastPathComponent.lowercased()
             if !base.isEmpty {
                 procs.insert(base)
             }
-            if let enclosingBundle = enclosingAppBundleURL(forExecutablePath: execPath),
+            // Many processes share one bundle (browser helpers); read each Info.plist once.
+            if let enclosingBundle = enclosingAppBundleURL(forExecutablePath: process.executablePath),
+               seenBundles.insert(enclosingBundle).inserted,
                let bundle = Bundle(url: enclosingBundle) {
                 if let bundleID = bundle.bundleIdentifier {
                     ids.insert(bundleID.lowercased())
@@ -101,37 +104,6 @@ public struct RunningAppSnapshot: Sendable {
         return false
     }
 
-    private static func runningProcessPaths(uid: uid_t) -> [String] {
-        let estimatedCount = max(256, Int(proc_listallpids(nil, 0)))
-        var pids = [pid_t](repeating: 0, count: estimatedCount * 2)
-        let bytesReturned = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
-        guard bytesReturned > 0 else { return [] }
-        let count = Int(bytesReturned) / MemoryLayout<pid_t>.size
-
-        var paths: [String] = []
-        paths.reserveCapacity(count)
-        let maxPathBytes = Int(MAXPATHLEN) * 4
-        var pathBuf = [CChar](repeating: 0, count: maxPathBytes)
-
-        for i in 0..<count {
-            let pid = pids[i]
-            guard pid > 0 else { continue }
-            var bsdInfo = proc_bsdinfo()
-            let infoSize = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bsdInfo, Int32(MemoryLayout<proc_bsdinfo>.size))
-            if infoSize == MemoryLayout<proc_bsdinfo>.size, bsdInfo.pbi_uid != uid {
-                continue
-            }
-            let len = proc_pidpath(pid, &pathBuf, UInt32(maxPathBytes))
-            if len > 0 {
-                let path = pathBuf.withUnsafeBufferPointer { ptr in
-                    String(cString: ptr.baseAddress!)
-                }
-                paths.append(path)
-            }
-        }
-        return paths
-    }
-
     private static func enclosingAppBundleURL(forExecutablePath path: String) -> URL? {
         let components = (path as NSString).pathComponents
         for (index, component) in components.enumerated() where component.lowercased().hasSuffix(".app") {
@@ -173,6 +145,21 @@ public struct RunningAppSnapshot: Sendable {
     ]
 }
 
+/// `/usr/bin/xcrun` is a stub on Macs without Xcode or the Command Line Tools: running it opens
+/// the system's "install developer tools" dialog. `xcode-select -p` only reports.
+enum DeveloperTools {
+    static func isInstalled() -> Bool {
+        let output = try? ProcessRunner.run(
+            "/usr/bin/xcode-select",
+            arguments: ["-p"],
+            captureStandardOutput: false,
+            captureStandardError: false,
+            timeout: 10
+        )
+        return output?.status == 0
+    }
+}
+
 public protocol ConnectedDeviceProviding: Sendable {
     func connectedOSVersions() -> Set<String>
 }
@@ -181,11 +168,13 @@ public struct LiveConnectedDeviceProvider: ConnectedDeviceProviding {
     public init() {}
 
     public func connectedOSVersions() -> Set<String> {
+        guard DeveloperTools.isInstalled() else { return [] }
         do {
             let output = try ProcessRunner.run(
                 "/usr/bin/xcrun",
                 arguments: ["devicectl", "list", "devices", "-j", "/dev/stdout"],
-                captureStandardError: false
+                captureStandardError: false,
+                timeout: 60
             )
             guard output.status == 0,
                   let json = try JSONSerialization.jsonObject(with: output.standardOutput) as? [String: Any],
@@ -231,11 +220,15 @@ public struct LiveSimctlProvider: SimctlProviding {
     public init() {}
 
     public func findUnavailableSimulators(homeDirectory: String) -> UnavailableSimulatorsSummary {
+        guard DeveloperTools.isInstalled() else {
+            return UnavailableSimulatorsSummary(count: 0, estimatedBytes: 0)
+        }
         do {
             let output = try ProcessRunner.run(
                 "/usr/bin/xcrun",
                 arguments: ["simctl", "list", "devices", "unavailable", "-j"],
-                captureStandardError: false
+                captureStandardError: false,
+                timeout: 60
             )
             guard output.status == 0,
                   let json = try JSONSerialization.jsonObject(with: output.standardOutput) as? [String: Any],
@@ -463,6 +456,7 @@ public enum CleanupRuleEvaluator {
         let lower = name.lowercased()
         let exact: Set<String> = [
             "ms-playwright",
+            "cypress",
             "copilot",
             "github-copilot-sdk",
             "android-cache-cleaner-tools"
@@ -802,7 +796,8 @@ public enum CleanupRuleEvaluator {
         }
 
         // 4. Unavailable simulators via xcrun simctl
-        if !Task.isCancelled {
+        let simulatorDevices = "\(env.homeDirectory)/Library/Developer/CoreSimulator/Devices"
+        if !Task.isCancelled, !isExcluded(path: simulatorDevices, bundleID: nil, exclusions: env.settings.exclusions) {
             let unavailable = env.simctlProvider.findUnavailableSimulators(homeDirectory: env.homeDirectory)
             if unavailable.count > 0 {
                 items.append(
@@ -810,7 +805,7 @@ public enum CleanupRuleEvaluator {
                         id: "xcode:simctl:unavailable",
                         categoryID: .xcodeJunk,
                         displayName: "Unavailable Simulators (\(unavailable.count))",
-                        path: "\(env.homeDirectory)/Library/Developer/CoreSimulator/Devices",
+                        path: simulatorDevices,
                         sizeBytes: unavailable.estimatedBytes,
                         modifiedDate: nil,
                         action: .simctlDeleteUnavailable,
@@ -869,11 +864,16 @@ public enum CleanupRuleEvaluator {
     ) -> CleanupCategoryResult {
         var candidates: [(label: String, path: String, defaultSelected: Bool)] = [
             ("npm Cache", "\(env.homeDirectory)/.npm/_cacache", true),
+            // Unchecked: tools started with npx (such as MCP servers) run from this folder.
+            ("npx Packages", "\(env.homeDirectory)/.npm/_npx", false),
+            ("Bun Cache", "\(env.homeDirectory)/.bun/install/cache", true),
             ("pnpm Store", "\(env.homeDirectory)/Library/pnpm/store", false),
             ("pnpm Store (~/.pnpm-store)", "\(env.homeDirectory)/.pnpm-store", false),
             ("pnpm Cache", "\(env.homeDirectory)/Library/Caches/pnpm", true),
             ("Yarn Cache", "\(env.homeDirectory)/Library/Caches/Yarn", true),
             ("Yarn Cache (~/.yarn)", "\(env.homeDirectory)/.yarn/cache", true),
+            // Unchecked: Plug'n'Play projects load packages straight from this folder.
+            ("Yarn Global Cache (Berry)", "\(env.homeDirectory)/.yarn/berry/cache", false),
             ("Gradle Caches", "\(env.homeDirectory)/.gradle/caches", true),
             ("CocoaPods Cache", "\(env.homeDirectory)/Library/Caches/CocoaPods", true),
             ("pip Cache", "\(env.homeDirectory)/Library/Caches/pip", true),
@@ -1175,6 +1175,9 @@ public enum CleanupRuleEvaluator {
             if Task.isCancelled { break }
             let path = childURL.path
             let name = childURL.lastPathComponent
+            if protectedSystemCacheNamesLowercased.contains(name.lowercased()) {
+                continue
+            }
             if isExcluded(path: path, bundleID: name, exclusions: env.settings.exclusions) {
                 continue
             }
@@ -1375,26 +1378,7 @@ public enum CleanupRuleEvaluator {
     }
 
     private static func isExcluded(path: String, bundleID: String?, exclusions: [ExclusionEntry]) -> Bool {
-        let clean = PathPolicy.cleanLexicalPath(path)
-        for entry in exclusions {
-            switch entry.kind {
-            case .path:
-                let excluded = PathPolicy.cleanLexicalPath(entry.value)
-                if clean == excluded || clean.hasPrefix(excluded + "/") {
-                    return true
-                }
-            case .bundleID:
-                let targetID = entry.value.lowercased()
-                if let bundleID, bundleID.lowercased() == targetID {
-                    return true
-                }
-                let filename = (clean as NSString).lastPathComponent.lowercased()
-                if filename == targetID || filename.hasPrefix(targetID + ".") {
-                    return true
-                }
-            }
-        }
-        return false
+        exclusions.contains { $0.excludes(path: path, bundleID: bundleID) }
     }
 
     private static func compareDeviceSupportNewerFirst(lhs: URL, rhs: URL) -> Bool {

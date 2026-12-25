@@ -171,6 +171,13 @@ public enum PrivilegedScriptBuilder {
         "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
+    /// `chown -R` for a tree in the user's own Trash. Contents before their folder (`-d`), so root-owned
+    /// folders stay closed to the user until they are done. Hard-linked files keep their owner:
+    /// the other name can be a system file. `quotedPath` must already be shell-quoted.
+    static func changeOwnerCommand(uid: UInt32, gid: UInt32, path quotedPath: String) -> String {
+        "/usr/bin/find -d -x \(quotedPath) \\( -type d -o -links 1 \\) -exec /usr/sbin/chown -h \(uid):\(gid) {} +"
+    }
+
     /// - Parameter operations: operations already validated, with their index in the caller's list.
     public static func build(
         operations: [(index: Int, operation: PrivilegedOperation)],
@@ -238,7 +245,7 @@ public enum PrivilegedScriptBuilder {
                     "if [ \"$trash_ok\" != 1 ]; then r \(index) ERR 'Your Trash folder is missing or not owned by you.'; "
                         + "elif [ ! -e \(src) ] && [ ! -L \(src) ]; then r \(index) SKIP 'Item no longer exists.'; "
                         + "elif [ -e \(dst) ] || [ -L \(dst) ]; then r \(index) ERR 'An item with the same name is already in the Trash.'; "
-                        + "elif out=$(/bin/mv \(src) \(dst) 2>&1); then /usr/sbin/chown -R -h \(uid):\(gid) \(dst) 2>/dev/null; r \(index) OK ''; "
+                        + "elif out=$(/bin/mv \(src) \(dst) 2>&1); then \(changeOwnerCommand(uid: uid, gid: gid, path: dst)) 2>/dev/null; r \(index) OK ''; "
                         + "else r \(index) ERR \"$out\"; fi"
                 )
 

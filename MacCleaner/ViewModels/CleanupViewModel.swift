@@ -115,13 +115,16 @@ public final class CleanupViewModel {
                 // cancelScan() or a newer scan already set the phase.
             } catch {
                 guard self.scanGeneration == generation else { return }
+                appState.pendingCleanupConfirmation = false
                 self.errorMessage = error.localizedDescription
                 self.phase = .empty
             }
         }
     }
 
-    public func cancelScan() {
+    public func cancelScan(appState: AppState) {
+        // Otherwise the next scan, started for another reason, would open the confirmation.
+        appState.pendingCleanupConfirmation = false
         activeScanTask?.cancel()
         activeScanTask = nil
         scanGeneration += 1
@@ -185,6 +188,9 @@ public final class CleanupViewModel {
                     dryRun: dryRun
                 )
                 appState.diskCapacity = DiskSpaceService.startupVolumeCapacity()
+                if !report.isDryRun {
+                    appState.subtractCleanedBytes(report.freedBytes)
+                }
                 self.phase = .completed(report)
             } catch {
                 self.errorMessage = error.localizedDescription

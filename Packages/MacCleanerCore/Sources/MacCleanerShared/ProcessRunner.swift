@@ -24,11 +24,13 @@ public enum ProcessRunner {
     /// - Parameters:
     ///   - captureStandardOutput: when false, standard output goes to `/dev/null`.
     ///   - captureStandardError: when false, standard error goes to `/dev/null`.
+    ///   - timeout: seconds after which the tool is killed. `Output.status` is then not 0. Nil waits forever.
     public static func run(
         _ executablePath: String,
         arguments: [String],
         captureStandardOutput: Bool = true,
-        captureStandardError: Bool = true
+        captureStandardError: Bool = true,
+        timeout: TimeInterval? = nil
     ) throws -> Output {
         let process = Process()
         process.executableURL = URL(filePath: executablePath)
@@ -41,6 +43,15 @@ public enum ProcessRunner {
         process.standardError = stderrPipe ?? FileHandle.nullDevice
 
         try process.run()
+
+        var watchdog: DispatchWorkItem?
+        if let timeout {
+            let pid = process.processIdentifier
+            let item = DispatchWorkItem { kill(pid, SIGKILL) }
+            DispatchQueue(label: "ProcessRunner.watchdog").asyncAfter(deadline: .now() + timeout, execute: item)
+            watchdog = item
+        }
+        defer { watchdog?.cancel() }
 
         let stderrBox = DataBox()
         let group = DispatchGroup()

@@ -172,7 +172,7 @@ struct CleanupView: View {
                     Spacer()
 
                     Button(String(localized: "Cancel")) {
-                        viewModel.cancelScan()
+                        viewModel.cancelScan(appState: appState)
                     }
                     .buttonStyle(.glass)
                     .keyboardShortcut(.cancelAction)

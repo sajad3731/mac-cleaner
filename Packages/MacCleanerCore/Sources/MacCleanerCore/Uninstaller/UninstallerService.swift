@@ -474,18 +474,28 @@ public actor UninstallerService {
             _ = runtime.terminateApplication(pid: pid, force: forceImmediately)
         }
         if forceImmediately {
-            try? await Task.sleep(for: .milliseconds(400))
-            return true
+            return await Self.waitUntilQuit(bundleID, runtime: runtime, seconds: 3)
         }
-        try? await Task.sleep(for: .milliseconds(1200))
-        let stillRunning = runtime.runningInstances(bundleIdentifier: bundleID)
-        guard !stillRunning.isEmpty else { return true }
+        // Apps that save documents on quit need a moment before the user is asked to force them.
+        if await Self.waitUntilQuit(bundleID, runtime: runtime, seconds: 5) { return true }
         guard await promptRunningApp(app, true) == .forceQuit else { return false }
-        for pid in stillRunning {
+        for pid in runtime.runningInstances(bundleIdentifier: bundleID) {
             _ = runtime.terminateApplication(pid: pid, force: true)
         }
-        try? await Task.sleep(for: .milliseconds(400))
-        return true
+        return await Self.waitUntilQuit(bundleID, runtime: runtime, seconds: 3)
+    }
+
+    /// Polls until no instance is left. False when one still runs after `seconds`.
+    private static func waitUntilQuit(
+        _ bundleID: String,
+        runtime: any UninstallerRuntimeProviding,
+        seconds: Double
+    ) async -> Bool {
+        for _ in 0..<Int(seconds * 5) {
+            if runtime.runningInstances(bundleIdentifier: bundleID).isEmpty { return true }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        return runtime.runningInstances(bundleIdentifier: bundleID).isEmpty
     }
 
     private static func failure(

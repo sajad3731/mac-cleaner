@@ -240,9 +240,13 @@ extension LeftoverFinder {
 
         var vendorEvidence = Set<String>()
         if let bundleID = app.bundleIdentifier, !bundleID.isEmpty {
+            let siblingIDs = Self.moreSpecificBundleIDs(than: bundleID, in: allInstalledApps.filter { $0.bundleURL != app.bundleURL })
             for entry in jobs {
                 let alreadyFound = seenPaths.contains(entry.job.plistPath.lowercased())
-                let labelMatches = entry.job.label.map { matchesFullIdentifierToken($0, identifier: bundleID) } ?? false
+                let labelMatches = entry.job.label.map { label in
+                    matchesFullIdentifierToken(label, identifier: bundleID)
+                        && !siblingIDs.contains { matchesFullIdentifierToken(label.lowercased(), identifier: $0) }
+                } ?? false
                 guard alreadyFound || labelMatches else { continue }
                 if !alreadyFound {
                     add(launchItem(entry, .high))

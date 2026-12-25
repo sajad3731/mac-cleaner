@@ -423,11 +423,17 @@ public final class AppcastParser: NSObject, XMLParserDelegate {
         if elementName == "item" {
             current = AppcastItem()
         } else if elementName == "enclosure", var item = current {
-            if let url = attributes["url"].flatMap(URL.init(string:)) { item.downloadURL = url }
+            if let url = attributes["url"].flatMap(Self.webURL) { item.downloadURL = url }
             if item.version == nil { item.version = attributes["sparkle:version"] }
             if item.shortVersion == nil { item.shortVersion = attributes["sparkle:shortVersionString"] }
             current = item
         }
+    }
+
+    /// Feed links are opened with one click, so only web addresses are kept: never `file:` or an app's own scheme.
+    static func webURL(_ string: String) -> URL? {
+        guard let url = URL(string: string), ["http", "https"].contains(url.scheme?.lowercased()) else { return nil }
+        return url
     }
 
     public func parser(_ parser: XMLParser, foundCharacters string: String) {
@@ -452,7 +458,7 @@ public final class AppcastParser: NSObject, XMLParserDelegate {
         case "sparkle:minimumSystemVersion": if !value.isEmpty { current?.minimumSystemVersion = value }
         case "sparkle:channel": if !value.isEmpty { current?.channel = value }
         case "sparkle:releaseNotesLink", "sparkle:fullReleaseNotesLink":
-            if current?.releaseNotesURL == nil { current?.releaseNotesURL = URL(string: value) }
+            if current?.releaseNotesURL == nil { current?.releaseNotesURL = Self.webURL(value) }
         case "pubDate":
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")

@@ -78,7 +78,7 @@ public enum CleanupCategoryID: String, CaseIterable, Codable, Hashable, Identifi
         case .xcodeArchives:
             return "Archived app builds in ~/Library/Developer/Xcode/Archives."
         case .developerCaches:
-            return "Package manager and build caches (npm, pnpm, Yarn, Gradle, CocoaPods, pip, Homebrew, Go)."
+            return "Package manager and build caches (npm, pnpm, Yarn, Bun, Gradle, CocoaPods, pip, Homebrew, Go)."
         case .mailDownloads:
             return "Cached attachments downloaded by Apple Mail."
         case .oldInstallers:
