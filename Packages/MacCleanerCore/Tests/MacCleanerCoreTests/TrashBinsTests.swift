@@ -56,6 +56,34 @@ struct TrashBinsTests {
         #expect(bin.items.isEmpty)
     }
 
+    @Test func cleanupLocksTrashOnlyWhenAccessIsDenied() throws {
+        let home = try makeHome()
+        let trash = home.appendingPathComponent(".Trash")
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: trash.path)
+            try? FileManager.default.removeItem(at: home)
+        }
+        let env = environment(home: home)
+        func scan() -> CleanupCategoryResult { CleanupRuleEvaluator.evaluate(categoryID: .trash, env: env) }
+
+        #expect(scan().accessState == .accessible, "an empty Trash is not locked")
+
+        try Data(repeating: 1, count: 4096).write(to: trash.appendingPathComponent("a.txt"))
+        #expect(scan().accessState == .accessible)
+        #expect(scan().items.count == 1)
+
+        if getuid() != 0 {
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: trash.path)
+            let denied = scan()
+            #expect(denied.accessState == .requiresFullDiskAccess(reason: "Full Disk Access required to inspect the Trash."))
+            #expect(denied.items.isEmpty)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: trash.path)
+        }
+
+        try FileManager.default.removeItem(at: trash)
+        #expect(scan().accessState == .accessible, "a missing Trash is not locked")
+    }
+
     @Test func emptyingSelectedItemsDeletesOnlyThoseAndDryRunKeepsAll() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }

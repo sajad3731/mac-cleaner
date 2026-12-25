@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- Cleanup: Trash is shown as locked when Mac Cleaner has no Full Disk Access, instead of as empty.
+
 ## [1.0.2]
 
 - Cleanup: "Skip caches of running apps" now sees every running process. It used to check only about a quarter of them.
