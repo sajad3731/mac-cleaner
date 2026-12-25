@@ -1,0 +1,20 @@
+name: CI (Apple silicon)
+
+# Separate from ci.yml so that a shortage of Apple silicon runners never blocks it.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test core package
+        run: ./Scripts/run-tests.sh
+      - name: Build universal app
+        run: ./Scripts/build-app.sh release universal
+      - name: Launch the installed app
+        run: ./Scripts/smoke-test.sh "build/Mac Cleaner.app"
