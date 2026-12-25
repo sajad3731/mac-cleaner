@@ -1055,6 +1055,14 @@ public enum CleanupRuleEvaluator {
         for trashDir in trashDirectories(env: env) {
             items += trashItems(in: trashDir, env: env, policy: policy, allowedRoots: allowedRoots) ?? []
         }
+        // Locking also disables selection, so items found on mounted volumes keep the category usable.
+        if items.isEmpty, isAccessDenied(toDirectory: "\(env.homeDirectory)/.Trash") {
+            return CleanupCategoryResult(
+                id: .trash,
+                accessState: .requiresFullDiskAccess(reason: "Full Disk Access required to inspect the Trash."),
+                items: []
+            )
+        }
         items.sort { $0.sizeBytes > $1.sizeBytes }
         return CleanupCategoryResult(id: .trash, items: items)
     }
@@ -1363,6 +1371,15 @@ public enum CleanupRuleEvaluator {
             includingPropertiesForKeys: Array(SafeFileOps.sizeResourceKeys),
             options: []
         )
+    }
+
+    /// True when macOS refuses to list the folder; false when it is readable or does not exist.
+    private static func isAccessDenied(toDirectory path: String) -> Bool {
+        guard let stream = opendir(path) else {
+            return errno == EPERM || errno == EACCES
+        }
+        closedir(stream)
+        return false
     }
 
     private static func isSymbolicLink(atPath path: String) -> Bool {
