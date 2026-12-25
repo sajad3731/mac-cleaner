@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.0.3]
 
 - Cleanup: Trash is shown as locked when Mac Cleaner has no Full Disk Access, instead of as empty.
 
